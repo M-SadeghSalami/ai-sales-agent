@@ -18,7 +18,7 @@ on:
         description: Parallel jobs per run
         default: "4"
   push:
-    branches: [main, eval/real-model]
+    branches: [main]
     paths:
       - src/core/**
       - src/server/providers/**
