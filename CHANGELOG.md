@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.2.0] - 2026-12-17
+
+The agent is now evaluated with a real language model.
+
+- **Evaluation:** 26 multi-turn scenarios played against the real agent loop, tools and SQLite store, and graded by fixed rules, with no model grading another. The method, the results and the limits are in [docs/evaluation.md](docs/evaluation.md); the raw transcripts are in [eval/results](eval/results/2026-12-17).
+  - `npm run eval` plays the scenarios against the rule-based agent or any OpenAI-compatible server, in shards. `npm run eval:report` merges the shards into a Markdown report, and `--regrade` grades saved transcripts again with the current graders.
+  - A new workflow, LLM eval, runs them with gpt-oss:20b served by Ollama on GitHub's CPU runners: on demand, and when the agent, its model providers or the evaluation change. It reports the scores and does not fail the build on them.
+  - With gpt-oss:20b, 140 of 156 scenario runs (90%) passed after the fixes below, against 132 of 156 (85%) before them. The rule-based agent passes 19 of 26.
+- **Token usage:** a model's reply now carries the input and output token counts its provider reports, for Claude (cached tokens included) and for OpenAI-compatible servers.
+- **Fixes found by the evaluation:**
+  - A budget of 0 now means no budget. The model often filled the optional budget with 0 when the customer gave none, and the search was rejected.
+  - Leads and order lookups accept only a phone number the customer wrote in the chat. Otherwise the tool tells the model to ask for it.
+  - The system prompt now says to register a request as soon as the name and phone number are known, without asking the customer to confirm; that without a knowledge base there is no policy information, so the model should say so and offer a teammate; and that prices are fixed, so it can't give or promise a discount.
+
 ## [1.1.0] - 2026-12-17
 
 The whole product is now in English.

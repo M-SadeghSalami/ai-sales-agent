@@ -1,6 +1,6 @@
 {
   "name": "ai-sales-agent",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "AI sales & support agent with tool use, a React CRM dashboard, Telegram/Bale bots and signed n8n webhooks",
   "license": "MIT",
