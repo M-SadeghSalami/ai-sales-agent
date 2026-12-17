@@ -2,7 +2,8 @@
 
 [![CI](https://github.com/M-SadeghSalami/ai-sales-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/M-SadeghSalami/ai-sales-agent/actions/workflows/ci.yml)
 [![Demo](https://github.com/M-SadeghSalami/ai-sales-agent/actions/workflows/pages.yml/badge.svg)](https://m-sadeghsalami.github.io/ai-sales-agent/)
-![Node](https://img.shields.io/badge/node-22%20%7C%2024-green)
+[![Release](https://img.shields.io/github/v/release/M-SadeghSalami/ai-sales-agent)](https://github.com/M-SadeghSalami/ai-sales-agent/releases)
+![Node](https://img.shields.io/badge/node-22%20%7C%2024%20%7C%2026-green)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -63,7 +64,8 @@
 - **آماده‌ی استقرار:**
   - Docker با اجرای بدون root و healthcheck
   - Docker Compose با سرویس‌های اختیاری n8n و ربات
-  - CI که lint و بررسی نوع و تست‌ها را روی Node 22 و 24 اجرا می‌کند و کانتینر را می‌سازد و امتحان می‌کند
+  - CI که lint و بررسی نوع و تست‌ها را روی Node 22، 24 و 26 اجرا می‌کند و کانتینر را می‌سازد و امتحان می‌کند
+  - ایمیج آماده روی GHCR
 
 ## تصویرها
 
@@ -117,6 +119,16 @@ flowchart LR
 | `search_knowledge_base` | جواب سؤال از روی اسناد فروشگاه | فقط وقتی `RAG_API_URL` تنظیم شده باشد به مدل داده می‌شود |
 
 ## راه‌اندازی سریع
+
+### با ایمیج آماده
+
+```bash
+docker run -d -p 3000:3000 -v agent-data:/data ghcr.io/m-sadeghsalami/ai-sales-agent:1.0.0
+```
+
+پنل روی `http://localhost:3000` باز می‌شود. ایمیج برای linux/amd64 و linux/arm64 ساخته شده است. برای تنظیم مدل زبانی یا ربات، `--env-file .env` را هم اضافه کنید.
+
+هر نسخه با یک tag منتشر می‌شود. ایمیج، پیش از ساخته شدن release، با یک گفت‌وگو امتحان می‌شود. تغییرات هر نسخه در [CHANGELOG.md](CHANGELOG.md) است.
 
 ### بدون Docker
 
@@ -254,7 +266,7 @@ npm run typecheck   # TypeScript strict
 
 CI در هر push این کارها را انجام می‌دهد:
 
-1. lint، بررسی نوع، تست‌ها و build را روی Node 22 و 24 اجرا می‌کند.
+1. lint، بررسی نوع، تست‌ها و build را روی Node 22، 24 و 26 اجرا می‌کند.
 2. ایمیج Docker را می‌سازد و امتحان می‌کند:
    - دو گفت‌وگو با کانتینر انجام می‌دهد: جست‌وجوی محصول و پیگیری سفارش؛
    - منتظر می‌ماند تا healthcheck سالم شود.

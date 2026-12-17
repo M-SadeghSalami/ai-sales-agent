@@ -7,6 +7,10 @@ updates:
     groups:
       npm-packages:
         patterns: ["*"]
+    ignore:
+      # The types follow the oldest supported Node version (package.json engines), not the newest.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

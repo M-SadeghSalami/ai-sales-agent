@@ -1,5 +1,7 @@
 # syntax=docker/dockerfile:1
-FROM node:24-slim AS build
+# The build runs on the builder's own platform: its output is JavaScript and static files, and every
+# runtime dependency is plain JavaScript, so node_modules works on amd64 and arm64 alike.
+FROM --platform=$BUILDPLATFORM node:24-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
