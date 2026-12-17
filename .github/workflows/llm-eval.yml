@@ -1,0 +1,147 @@
+name: LLM eval
+
+# Runs the evaluation scenarios (eval/) against a real open model served by Ollama on GitHub's
+# CPU runners, plus the rule-based baseline, and writes the results to the job summary.
+# Each run is split into shards that run in parallel; the whole run is repeated to show how
+# much the results vary between runs of the same model.
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Ollama model to evaluate
+        default: gpt-oss:20b
+      repeats:
+        description: Full runs of every scenario
+        default: "3"
+      shards:
+        description: Parallel jobs per run
+        default: "4"
+  push:
+    branches: [main, eval/real-model]
+    paths:
+      - src/core/**
+      - src/server/providers/**
+      - eval/**
+      - .github/workflows/llm-eval.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: llm-eval-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MODEL: ${{ inputs.model || 'gpt-oss:20b' }}
+  OLLAMA_IMAGE: ollama/ollama:0.40.23
+
+jobs:
+  plan:
+    name: Plan the shards
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      repeats: ${{ steps.plan.outputs.repeats }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - id: plan
+        env:
+          SHARDS: ${{ inputs.shards || '4' }}
+          REPEATS: ${{ inputs.repeats || '3' }}
+        run: |
+          echo "shards=[$(seq -s, 1 "$SHARDS")]" >> "$GITHUB_OUTPUT"
+          echo "repeats=[$(seq -s, 1 "$REPEATS")]" >> "$GITHUB_OUTPUT"
+          echo "count=$SHARDS" >> "$GITHUB_OUTPUT"
+
+  model:
+    name: Run ${{ matrix.repeat }}, shard ${{ matrix.shard }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        repeat: ${{ fromJSON(needs.plan.outputs.repeats) }}
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Start Ollama
+        run: |
+          docker run -d --name ollama -p 11434:11434 \
+            -e OLLAMA_CONTEXT_LENGTH=16384 -e OLLAMA_KEEP_ALIVE=-1 -e OLLAMA_MAX_LOADED_MODELS=1 \
+            "$OLLAMA_IMAGE"
+          for i in $(seq 1 60); do curl -fs localhost:11434/api/version && break; sleep 1; done
+          echo
+          lscpu | grep -E "^Model name|^CPU\(s\)"
+          free -g | head -2
+      - name: Pull the model
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if curl -fsS --max-time 1500 localhost:11434/api/pull \
+                -d "{\"model\": \"$MODEL\", \"stream\": false}"; then
+              break
+            fi
+            if [ "$attempt" = 5 ]; then exit 1; fi
+            echo "pull failed (attempt $attempt), retrying"
+            sleep $((attempt * 20))
+          done
+          echo
+          curl -fsS localhost:11434/api/show -d "{\"model\": \"$MODEL\"}" | jq -c '{details, capabilities}'
+      - name: Load the model
+        # The first request reads the weights into memory; keep that out of the measured times.
+        run: |
+          time curl -fsS --max-time 900 localhost:11434/api/generate \
+            -d "{\"model\": \"$MODEL\", \"prompt\": \"Hi\", \"stream\": false, \"options\": {\"num_predict\": 1}}" \
+            > /dev/null
+      - name: Run the scenarios
+        env:
+          OPENAI_BASE_URL: http://localhost:11434/v1
+          OPENAI_API_KEY: ollama
+        run: >-
+          npm run eval -- --provider openai --model "$MODEL"
+          --repeat ${{ matrix.repeat }} --shard ${{ matrix.shard }}/${{ needs.plan.outputs.count }}
+          --out results/model-${{ matrix.repeat }}-${{ matrix.shard }}.json
+      - if: failure()
+        run: docker logs ollama 2>&1 | tail -100
+      - uses: actions/upload-artifact@v7
+        with:
+          name: eval-model-${{ matrix.repeat }}-${{ matrix.shard }}
+          path: results/
+          if-no-files-found: error
+
+  report:
+    name: Report
+    needs: [plan, model]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Rule-based baseline
+        run: npm run eval -- --provider rules --out results/rules.json
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: eval-model-*
+          path: results
+          merge-multiple: true
+      - name: Report
+        run: |
+          npm run eval:report -- --md report.md --json combined.json results/*.json
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: eval-report
+          path: |
+            report.md
+            combined.json
+            results/
