@@ -124,6 +124,9 @@ export class OpenAICompatibleModel implements ChatModel {
       model: completion.model || this.options.model,
       // Replay a clean assistant message: some servers reject extra fields such as `refusal: null`.
       native: { provider: "openai", data: assistantMessage(message?.content ?? "", toolCalls) },
+      usage: completion.usage
+        ? { inputTokens: completion.usage.prompt_tokens, outputTokens: completion.usage.completion_tokens }
+        : undefined,
     };
   }
 }

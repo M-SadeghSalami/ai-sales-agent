@@ -141,6 +141,14 @@ export class AnthropicModel implements ChatModel {
       stop: stopReason(response.stop_reason, toolCalls.length > 0),
       model: response.model,
       native: { provider: "anthropic", data: content },
+      usage: {
+        // input_tokens counts only the uncached part of the prompt.
+        inputTokens:
+          response.usage.input_tokens +
+          (response.usage.cache_read_input_tokens ?? 0) +
+          (response.usage.cache_creation_input_tokens ?? 0),
+        outputTokens: response.usage.output_tokens,
+      },
     };
   }
 }

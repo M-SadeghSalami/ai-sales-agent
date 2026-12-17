@@ -52,6 +52,12 @@ export interface ModelRequest {
 
 export type StopReason = "end" | "tool_use" | "max_tokens" | "refusal";
 
+export interface TokenUsage {
+  /** Every prompt token the model read, cached or not. */
+  inputTokens: number;
+  outputTokens: number;
+}
+
 export interface ModelReply {
   text: string;
   toolCalls: ToolCall[];
@@ -59,6 +65,8 @@ export interface ModelReply {
   /** The model that actually answered (can differ from the requested one after a fallback). */
   model: string;
   native?: NativeTurn | undefined;
+  /** Token counts, when the provider reports them. */
+  usage?: TokenUsage | undefined;
 }
 
 export interface ChatModel {

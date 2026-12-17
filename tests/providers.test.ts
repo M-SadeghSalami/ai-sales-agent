@@ -62,6 +62,20 @@ describe("Claude (Anthropic SDK)", () => {
     expect(sent.body).not.toHaveProperty("temperature");
   });
 
+  it("reports token usage, cached prompt tokens included", async () => {
+    const { model } = claude(() => ({
+      ...claudeMessage([{ type: "text", text: "Hi!" }]),
+      usage: {
+        input_tokens: 12,
+        cache_read_input_tokens: 1500,
+        cache_creation_input_tokens: 300,
+        output_tokens: 7,
+      },
+    }));
+    const reply = await model.reply(request([{ role: "user", text: "Hi" }]));
+    expect(reply.usage).toEqual({ inputTokens: 1812, outputTokens: 7 });
+  });
+
   it("can run without the fallback beta", async () => {
     const { model, requests } = claude(() => claudeMessage([{ type: "text", text: "ok" }]), false);
     await model.reply(request([{ role: "user", text: "Hi" }]));
@@ -216,6 +230,20 @@ describe("OpenAI-compatible endpoint", () => {
       tools: [{ type: "function", function: { name: "search_products" } }],
     });
     expect(sent.body).not.toHaveProperty("max_tokens");
+  });
+
+  it("reports token usage when the server sends it", async () => {
+    const counted = compatible(() => ({
+      ...completion({ content: "Hi!" }, "stop"),
+      usage: { prompt_tokens: 1234, completion_tokens: 56, total_tokens: 1290 },
+    })).model;
+    expect((await counted.reply(request([{ role: "user", text: "Hi" }]))).usage).toEqual({
+      inputTokens: 1234,
+      outputTokens: 56,
+    });
+
+    const uncounted = compatible(() => completion({ content: "Hi!" }, "stop")).model;
+    expect((await uncounted.reply(request([{ role: "user", text: "Hi" }]))).usage).toBeUndefined();
   });
 
   it("replays tool turns in OpenAI's shape", async () => {
