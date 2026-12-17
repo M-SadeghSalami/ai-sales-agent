@@ -117,7 +117,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     },
   );
 
-  // The widget polls this while a colleague is answering.
+  // The widget polls this while a teammate is answering.
   app.get(
     "/api/chat/:sessionId/messages",
     { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } },
@@ -164,14 +164,15 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       };
     });
 
-    // A colleague answers: the agent stays quiet in this chat until it is handed back.
+    // A teammate answers: the agent stays quiet in this chat until it is handed back.
     admin.post("/api/conversations/:id/messages", async (request, reply) => {
       const { id } = parse(IdParams, request.params);
       const { text } = parse(ReplyBody, request.body);
       const conversation = await store.getConversation(id);
       if (!conversation) throw new NotFoundError("conversation", id);
       if (conversation.status === "closed") return reply.code(409).send({ error: "conversation is closed" });
-      if (conversation.status !== "human") await store.setConversationStatus(id, "human", "پاسخ‌گویی همکار");
+      if (conversation.status !== "human")
+        await store.setConversationStatus(id, "human", "A teammate is replying");
       const message = await store.addMessage({ conversationId: id, role: "human", text });
       await agent.recordHumanReply(id, text);
 
@@ -196,7 +197,11 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     admin.post("/api/conversations/:id/status", async (request) => {
       const { id } = parse(IdParams, request.params);
       const { status } = parse(StatusBody, request.body);
-      return store.setConversationStatus(id, status, status === "human" ? "تحویل دستی به همکار" : null);
+      return store.setConversationStatus(
+        id,
+        status,
+        status === "human" ? "Handed over from the dashboard" : null,
+      );
     });
 
     admin.get("/api/leads", async (request) => {

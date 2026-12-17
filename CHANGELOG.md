@@ -1,28 +1,48 @@
-# تغییرات
+# Changelog
+
+## [1.1.0] - 2026-12-17
+
+The whole product is now in English.
+
+- **Interface:** the dashboard, the browser demo and the bots' fixed messages are in English and read left to right. The Inter font replaces Vazirmatn.
+- **Agent replies:**
+  - The system prompt asks the model to reply in the customer's language, with English by default.
+  - The tool descriptions, the fixed replies and the handoff reasons are in English.
+  - The rule-based agent understands English: greetings, product searches with a budget ("under $150"), order lookups, purchase requests with a name and phone number, handoffs and thanks.
+  - It also says when nothing fits a budget, declines what it can't help with, and offers to bring in a teammate.
+- **Sample catalog in US dollars:**
+  - English product names and descriptions, with prices in US dollars.
+  - Fictional 555-01XX phone numbers.
+  - Numbers, prices and dates are formatted for en-US.
+- **Text handling:**
+  - Common US phone formats, compared by their last ten digits, and international numbers with a country code.
+  - Order codes, budgets and names ("I'm Sarah Miller") written in English.
+- **n8n workflow:** the Telegram message for a new lead or a handoff is in English.
+- **Documentation:** the README and this changelog are in English, with new screenshots.
 
 ## [1.0.0] - 2026-12-17
 
-نخستین نسخه.
+The first release. It shipped with a Persian interface: the dashboard, the agent's replies and the sample catalog, priced in Toman, were in Persian.
 
-- **ایجنت فروش و پشتیبانی با ابزار:**
-  - جست‌وجوی محصول
-  - پیگیری سفارش با تأیید شماره‌ی موبایل
-  - ثبت سرنخ فروش
-  - تحویل گفت‌وگو به همکار
-- **مدل زبانی:**
-  - Claude، با ابزارهای strict، effort، prompt caching و fallback سمت سرور
-  - هر سرور سازگار با OpenAI، از جمله Ollama
-  - بدون مدل، با ایجنت قاعده‌محور
-- **کانال‌ها:** ویجت وب، و ربات تلگرام و بله با webhook یا long polling.
-- **پنل CRM با React:**
-  - نمای کلی
-  - گفت‌وگوها با جزئیات ابزارها و جواب همکار
-  - کانبان سرنخ‌ها
-  - صفحه‌ی آزمایش ایجنت
-  - حالت روشن و تیره
-- **اتصال به n8n و CRM:** رویدادها با امضای HMAC-SHA256 فرستاده و در صورت خطا دوباره ارسال می‌شوند. یک workflow آماده‌ی n8n هم هست که در CI داخل n8n 3.6.6 امتحان می‌شود.
-- **نسخه‌ی نمایشی** روی GitHub Pages، ساخته‌شده از همان کد.
-- **استقرار:**
-  - ایمیج Docker برای linux/amd64 و linux/arm64
-  - Docker Compose با سرویس‌های n8n و ربات
-  - CI روی Node 22، 24 و 26
+- **Sales and support agent with tools:**
+  - product search
+  - order lookup with phone number verification
+  - sales lead capture
+  - handoff to a teammate
+- **Language models:**
+  - Claude, with strict tools, effort, prompt caching and server-side fallback
+  - any OpenAI-compatible server, including Ollama
+  - no model, with the rule-based agent
+- **Channels:** a web widget, and Telegram and Bale bots with a webhook or long polling.
+- **React CRM dashboard:**
+  - overview
+  - conversations, with tool details and teammate replies
+  - a kanban board of leads
+  - an agent playground
+  - light and dark mode
+- **n8n and CRM integration:** events are signed with HMAC-SHA256 and sent again after an error. A ready-made n8n workflow is tested in CI inside n8n 3.6.6.
+- **Demo** on GitHub Pages, built from the same code.
+- **Deployment:**
+  - Docker image for linux/amd64 and linux/arm64
+  - Docker Compose with n8n and bot services
+  - CI on Node 22, 24 and 26

@@ -37,7 +37,7 @@ describe("HTTP API", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({
       status: "ok",
-      model: "قاعده‌محور (بدون مدل زبانی)",
+      model: "Rule-based (no language model)",
       channels: { web: true, telegram: false },
       authRequired: true,
     });
@@ -45,11 +45,11 @@ describe("HTTP API", () => {
 
   it("answers the website chat with tools", async () => {
     const { app } = await makeApp();
-    const res = await app.inject(chat("هدفون بی‌سیم زیر ۴ میلیون دارید؟"));
+    const res = await app.inject(chat("Do you have wireless headphones under $150?"));
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body).toMatchObject({ status: "bot", handledBy: "agent", toolsUsed: ["search_products"] });
-    expect(body.reply).toContain("هدفون بی‌سیم نویزگیر H7");
+    expect(body.reply).toContain("H7 Wireless Noise-Cancelling Headphones: $149");
   });
 
   it("rejects bad chat input", async () => {
@@ -65,9 +65,9 @@ describe("HTTP API", () => {
 
   it("rate-limits the public chat per IP", async () => {
     const { app } = await makeApp({ chatRateLimit: 2 });
-    await app.inject(chat("سلام"));
-    await app.inject(chat("سلام"));
-    expect((await app.inject(chat("سلام"))).statusCode).toBe(429);
+    await app.inject(chat("Hi"));
+    await app.inject(chat("Hi"));
+    expect((await app.inject(chat("Hi"))).statusCode).toBe(429);
   });
 
   it("protects the dashboard API with the API key", async () => {
@@ -84,9 +84,9 @@ describe("HTTP API", () => {
 
   it("shows a conversation with its tool calls and lead", async () => {
     const { app } = await makeApp();
-    await app.inject(chat("هدفون بی‌سیم دارید؟"));
+    await app.inject(chat("Do you have wireless headphones?"));
     const { conversationId } = (
-      await app.inject(chat("می‌خوام H7 رو بخرم. اسمم سارا است، ۰۹۱۲۱۲۳۴۵۶۷"))
+      await app.inject(chat("I'd like to buy the H7. My name is Sarah, (202) 555-0187"))
     ).json();
     const res = await app.inject({ method: "GET", url: `/api/conversations/${conversationId}` });
     const detail = res.json();
@@ -98,17 +98,22 @@ describe("HTTP API", () => {
       "tool",
       "agent",
     ]);
-    expect(detail.lead).toMatchObject({ name: "سارا", phone: "09121234567", status: "new" });
+    expect(detail.lead).toMatchObject({
+      name: "Sarah",
+      phone: "+1 202-555-0187",
+      interest: "Buy H7 Wireless Noise-Cancelling Headphones",
+      status: "new",
+    });
     expect((await app.inject({ method: "GET", url: "/api/conversations/999" })).statusCode).toBe(404);
   });
 
-  it("lets a colleague take over a web chat; the widget sees the reply and the agent stays quiet", async () => {
+  it("lets a teammate take over a web chat; the widget sees the reply and the agent stays quiet", async () => {
     const { app } = await makeApp();
-    const { conversationId } = (await app.inject(chat("سلام"))).json();
+    const { conversationId } = (await app.inject(chat("Hi"))).json();
     const reply = await app.inject({
       method: "POST",
       url: `/api/conversations/${conversationId}/messages`,
-      payload: { text: "سلام، من نگار از پشتیبانی هستم." },
+      payload: { text: "Hi, this is Nora from support." },
     });
     expect(reply.json()).toMatchObject({ delivered: true, deliveryError: null });
 
@@ -116,11 +121,11 @@ describe("HTTP API", () => {
     expect(polled.json().status).toBe("human");
     expect(polled.json().messages.at(-1)).toMatchObject({
       role: "human",
-      text: "سلام، من نگار از پشتیبانی هستم.",
+      text: "Hi, this is Nora from support.",
     });
     expect(polled.json().messages.some((m: { role: string }) => m.role === "tool")).toBe(false);
 
-    const quiet = await app.inject(chat("ممنون"));
+    const quiet = await app.inject(chat("Thanks"));
     expect(quiet.json()).toMatchObject({ reply: null, handledBy: "human", status: "human" });
 
     await app.inject({
@@ -128,10 +133,10 @@ describe("HTTP API", () => {
       url: `/api/conversations/${conversationId}/status`,
       payload: { status: "bot" },
     });
-    expect((await app.inject(chat("هدفون دارید؟"))).json().handledBy).toBe("agent");
+    expect((await app.inject(chat("Do you have headphones?"))).json().handledBy).toBe("agent");
   });
 
-  it("delivers a colleague's reply to a Telegram customer through the bot", async () => {
+  it("delivers a teammate's reply to a Telegram customer through the bot", async () => {
     const { app, telegram, tasks } = await makeApp({ withBot: true });
     await app.inject({
       method: "POST",
@@ -141,31 +146,31 @@ describe("HTTP API", () => {
         message: {
           message_id: 5,
           chat: { id: 777, type: "private" },
-          from: { first_name: "علی" },
-          text: "سلام",
+          from: { first_name: "Alex" },
+          text: "Hi",
         },
       },
     });
     await Promise.all(tasks);
     const [conversation] = (await app.inject({ method: "GET", url: "/api/conversations" })).json();
-    expect(conversation).toMatchObject({ channel: "telegram", customerName: "علی" });
+    expect(conversation).toMatchObject({ channel: "telegram", customerName: "Alex" });
 
     const res = await app.inject({
       method: "POST",
       url: `/api/conversations/${conversation.id}/messages`,
-      payload: { text: "سلام علی، در خدمتم." },
+      payload: { text: "Hi Alex, how can I help?" },
     });
     expect(res.json()).toMatchObject({ delivered: true });
     const last = telegram.requests.at(-1);
     expect(last?.url).toBe("https://api.telegram.test/bot123:token/sendMessage");
-    expect(last?.body).toMatchObject({ chat_id: "777", text: "سلام علی، در خدمتم." });
+    expect(last?.body).toMatchObject({ chat_id: "777", text: "Hi Alex, how can I help?" });
   });
 
   it("answers Telegram updates in the background and hides the webhook behind its secret", async () => {
     const { app, telegram, tasks } = await makeApp({ withBot: true });
     const update = {
       update_id: 2,
-      message: { message_id: 9, chat: { id: 555, type: "private" }, text: "پاوربانک دارید؟" },
+      message: { message_id: 9, chat: { id: 555, type: "private" }, text: "Do you have a power bank?" },
     };
     expect(
       (await app.inject({ method: "POST", url: "/api/telegram/webhook/wrong", payload: update })).statusCode,
@@ -180,12 +185,12 @@ describe("HTTP API", () => {
     const methods = telegram.requests.map((r) => r.url.split("/").at(-1));
     expect(methods).toEqual(["sendChatAction", "sendMessage"]);
     expect(telegram.requests[1]?.body).toMatchObject({ chat_id: 555, reply_to_message_id: 9 });
-    expect(JSON.stringify(telegram.requests[1]?.body)).toContain("پاوربانک");
+    expect(JSON.stringify(telegram.requests[1]?.body)).toContain("P20 20,000 mAh Power Bank");
   });
 
   it("moves leads through the pipeline and emits an event", async () => {
     const { app, events } = await makeApp();
-    await app.inject(chat("می‌خوام بخرم. اسمم رضا است، ۰۹۱۲۱۱۱۲۲۳۳"));
+    await app.inject(chat("I'd like to buy one. My name is Rob, 202-555-0176"));
     const [lead] = (await app.inject({ method: "GET", url: "/api/leads" })).json();
     const res = await app.inject({
       method: "PATCH",

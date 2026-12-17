@@ -5,10 +5,10 @@ import { BotIcon, ResetIcon, SendIcon } from "../components/icons.js";
 import { useApi } from "../hooks.js";
 
 const SUGGESTIONS = [
-  "هدفون بی‌سیم زیر ۴ میلیون دارید؟",
-  "سفارش AS-10235 کجاست؟ شماره‌ام ۰۹۱۲۱۲۳۴۵۶۷ است",
-  "می‌خوام ساعت هوشمند W3 رو بخرم. اسمم رضا کریمی است، ۰۹۱۲۰۰۰۱۱۲۲",
-  "می‌خواهم با یک کارشناس صحبت کنم",
+  "Do you have wireless headphones under $150?",
+  "Where is order AS-10235? My number is (202) 555-0162",
+  "I'd like to buy the W3 smartwatch. I'm Rob Carter, 202-555-0176",
+  "Can I talk to a real person?",
 ];
 
 interface ChatLine {
@@ -36,7 +36,7 @@ export function Playground() {
     if (lineCount > 0) bottom.current?.scrollIntoView({ block: "end" });
   }, [lineCount]);
 
-  // While a colleague has the chat, the widget polls for their replies.
+  // While a teammate has the chat, the widget polls for their replies.
   useEffect(() => {
     if (status !== "human") return;
     const timer = setInterval(async () => {
@@ -73,7 +73,7 @@ export function Playground() {
         {
           id: Date.now() + 2,
           role: "agent",
-          text: `خطا: ${error instanceof Error ? error.message : String(error)}`,
+          text: `Error: ${error instanceof Error ? error.message : String(error)}`,
         },
       ]);
     } finally {
@@ -94,11 +94,14 @@ export function Playground() {
     <div className="page">
       <header className="page-head">
         <div>
-          <h1>آزمایش ایجنت</h1>
-          <p>جای مشتری بنویسید. سمت چپ می‌بینید ایجنت برای هر پاسخ کدام ابزار را با چه ورودی‌ای صدا زد.</p>
+          <h1>Agent playground</h1>
+          <p>
+            Write as a customer. On the right you can see which tools the agent called for each reply, and
+            with what input.
+          </p>
         </div>
         <button type="button" className="btn ghost" onClick={restart}>
-          <ResetIcon /> گفت‌وگوی تازه
+          <ResetIcon /> New conversation
         </button>
       </header>
       <div className="playground">
@@ -108,16 +111,14 @@ export function Playground() {
               <BotIcon />
             </span>
             <div>
-              <strong>دستیار فروشگاه</strong>
-              <span className="muted small">
-                {status === "human" ? "همکار پشتیبانی پاسخ می‌دهد" : "آنلاین"}
-              </span>
+              <strong>Shop assistant</strong>
+              <span className="muted small">{status === "human" ? "A teammate is replying" : "Online"}</span>
             </div>
           </div>
           <div className="phone-body">
             {lines.length === 0 && (
               <div className="suggestions">
-                <p className="muted">یکی از این‌ها را امتحان کنید:</p>
+                <p className="muted">Try one of these:</p>
                 {SUGGESTIONS.map((s) => (
                   <button key={s} type="button" className="suggestion" onClick={() => send(s)}>
                     {s}
@@ -126,13 +127,13 @@ export function Playground() {
               </div>
             )}
             {lines.map((line) => (
-              <div key={line.id} className={`msg msg-${line.role}`}>
-                {line.role === "human" && <span className="msg-who">همکار پشتیبانی</span>}
+              <div key={line.id} className={`msg msg-${line.role}`} dir="auto">
+                {line.role === "human" && <span className="msg-who">Support teammate</span>}
                 <RichText text={line.text} />
               </div>
             ))}
             {busy && (
-              <div className="msg msg-agent typing" role="status" aria-label="در حال نوشتن">
+              <div className="msg msg-agent typing" role="status" aria-label="Typing">
                 <span />
                 <span />
                 <span />
@@ -147,29 +148,25 @@ export function Playground() {
               void send(draft);
             }}
           >
-            <input
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder="پیام خود را بنویسید…"
-            />
+            <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Type a message…" />
             <button
               type="submit"
               className="btn primary icon"
               disabled={busy || !draft.trim()}
-              aria-label="ارسال"
+              aria-label="Send"
             >
               <SendIcon />
             </button>
           </form>
         </section>
         <section className="card backstage">
-          <h2>پشت صحنه</h2>
+          <h2>Behind the scenes</h2>
           <p className="muted small">
-            ابزارها داده‌ی واقعی برمی‌گردانند (قیمت، موجودی، وضعیت سفارش) و ایجنت فقط از روی همین‌ها جواب می‌دهد.
-            روی هر کارت بزنید تا ورودی و خروجی را ببینید.
+            The tools return real data (prices, stock, order status), and the agent answers only from it.
+            Click a card to see its input and output.
           </p>
           {tools.length === 0 ? (
-            <Empty>هنوز ابزاری صدا زده نشده است.</Empty>
+            <Empty>No tools called yet.</Empty>
           ) : (
             <div className="transcript">
               {tools.map((m) => (
@@ -179,7 +176,7 @@ export function Playground() {
           )}
           {conversationId && (
             <a className="link" href={`#/conversations/${conversationId}`}>
-              دیدن کل گفت‌وگو در پنل ←
+              See the whole conversation in the dashboard →
             </a>
           )}
         </section>

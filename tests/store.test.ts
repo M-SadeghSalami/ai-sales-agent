@@ -10,14 +10,14 @@ describe.each([
 ])("%s store", (_name, makeStore) => {
   it("upserts customers without losing their name", async () => {
     const store = makeStore();
-    const a = await store.upsertCustomer({ channel: "telegram", externalId: "42", name: "علی" });
+    const a = await store.upsertCustomer({ channel: "telegram", externalId: "42", name: "Alex" });
     const b = await store.upsertCustomer({ channel: "telegram", externalId: "42", name: null });
     expect(b.id).toBe(a.id);
-    expect(b.name).toBe("علی");
+    expect(b.name).toBe("Alex");
     const other = await store.upsertCustomer({ channel: "bale", externalId: "42" });
     expect(other.id).not.toBe(a.id);
-    expect((await store.updateCustomer(a.id, { phone: "09121234567" })).phone).toBe("09121234567");
-    expect(await store.findCustomer("telegram", "42")).toMatchObject({ id: a.id, phone: "09121234567" });
+    expect((await store.updateCustomer(a.id, { phone: "+1 202-555-0143" })).phone).toBe("+1 202-555-0143");
+    expect(await store.findCustomer("telegram", "42")).toMatchObject({ id: a.id, phone: "+1 202-555-0143" });
   });
 
   it("keeps one open conversation per customer and channel", async () => {
@@ -35,8 +35,8 @@ describe.each([
     const store = makeStore();
     const customer = await store.upsertCustomer({ channel: "web", externalId: "s1" });
     const c = await store.activeConversation(customer.id, "web");
-    const handed = await store.setConversationStatus(c.id, "human", "درخواست مشتری");
-    expect(handed).toMatchObject({ status: "human", handoffReason: "درخواست مشتری" });
+    const handed = await store.setConversationStatus(c.id, "human", "The customer asked for a person");
+    expect(handed).toMatchObject({ status: "human", handoffReason: "The customer asked for a person" });
     const back = await store.setConversationStatus(c.id, "bot");
     expect(back.handedOffAt).toBe(handed.handedOffAt);
     await expect(store.setConversationStatus(999, "bot")).rejects.toBeInstanceOf(NotFoundError);
@@ -47,11 +47,11 @@ describe.each([
     const customer = await store.upsertCustomer({ channel: "web", externalId: "s1" });
     const c = await store.activeConversation(customer.id, "web");
     const turn: ModelMessage[] = [
-      { role: "user", text: "سلام" },
+      { role: "user", text: "Hi" },
       {
         role: "assistant",
         text: "",
-        toolCalls: [{ id: "t1", name: "search_products", input: { query: "هدفون" } }],
+        toolCalls: [{ id: "t1", name: "search_products", input: { query: "headphones" } }],
         native: { provider: "anthropic", data: [{ type: "thinking", thinking: "", signature: "sig" }] },
       },
       { role: "tool", results: [{ callId: "t1", name: "search_products", content: "{}", isError: false }] },
@@ -63,28 +63,32 @@ describe.each([
 
   it("lists messages in order, after an id, with tool traces", async () => {
     const store = makeStore();
-    const customer = await store.upsertCustomer({ channel: "web", externalId: "s1", name: "سارا" });
+    const customer = await store.upsertCustomer({ channel: "web", externalId: "s1", name: "Sarah" });
     const c = await store.activeConversation(customer.id, "web");
-    const m1 = await store.addMessage({ conversationId: c.id, role: "customer", text: "هدفون؟" });
+    const m1 = await store.addMessage({ conversationId: c.id, role: "customer", text: "Headphones?" });
     await store.addMessage({
       conversationId: c.id,
       role: "tool",
       text: "search_products",
       tool: {
         name: "search_products",
-        input: { query: "هدفون" },
+        input: { query: "headphones" },
         output: { count: 2 },
         isError: false,
         durationMs: 3,
       },
     });
-    await store.addMessage({ conversationId: c.id, role: "agent", text: "داریم", model: "rules" });
+    await store.addMessage({ conversationId: c.id, role: "agent", text: "We have two", model: "rules" });
     const all = await store.listMessages(c.id);
     expect(all.map((m) => m.role)).toEqual(["customer", "tool", "agent"]);
     expect(all[1]?.tool).toMatchObject({ name: "search_products", output: { count: 2 } });
     expect((await store.listMessages(c.id, { afterId: m1.id })).length).toBe(2);
     const summary = await store.getConversation(c.id);
-    expect(summary).toMatchObject({ customerName: "سارا", lastMessage: "داریم", lastMessageRole: "agent" });
+    expect(summary).toMatchObject({
+      customerName: "Sarah",
+      lastMessage: "We have two",
+      lastMessageRole: "agent",
+    });
     expect((await store.listConversations()).map((s) => s.id)).toEqual([c.id]);
     expect(await store.listConversations({ status: "human" })).toEqual([]);
   });
@@ -96,14 +100,14 @@ describe.each([
     const lead = await store.createLead({
       customerId: customer.id,
       conversationId: c.id,
-      name: "مریم",
-      phone: "09121234567",
-      interest: "اسپیکر",
+      name: "Maria",
+      phone: "+1 202-555-0199",
+      interest: "Speaker",
     });
     expect(lead.status).toBe("new");
     expect((await store.findOpenLead(customer.id))?.id).toBe(lead.id);
-    const won = await store.updateLead(lead.id, { status: "won", notes: "خرید شد" });
-    expect(won).toMatchObject({ status: "won", notes: "خرید شد", interest: "اسپیکر" });
+    const won = await store.updateLead(lead.id, { status: "won", notes: "Bought it" });
+    expect(won).toMatchObject({ status: "won", notes: "Bought it", interest: "Speaker" });
     expect(await store.findOpenLead(customer.id)).toBeNull();
     expect(await store.getLead(lead.id)).toMatchObject({ channel: "bale" });
     expect((await store.listLeads({ status: "won" })).length).toBe(1);
@@ -116,7 +120,7 @@ describe.each([
     expect((await store.stats()).automationRate).toBe(1);
     const customer = await store.upsertCustomer({ channel: "web", externalId: "s1" });
     const c1 = await store.activeConversation(customer.id, "web");
-    await store.addMessage({ conversationId: c1.id, role: "agent", text: "سلام" });
+    await store.addMessage({ conversationId: c1.id, role: "agent", text: "Hi" });
     await store.addMessage({
       conversationId: c1.id,
       role: "tool",
@@ -126,12 +130,12 @@ describe.each([
     const other = await store.upsertCustomer({ channel: "web", externalId: "s2" });
     const c2 = await store.activeConversation(other.id, "web");
     await store.setConversationStatus(c2.id, "human", "x");
-    await store.addMessage({ conversationId: c2.id, role: "human", text: "در خدمتم" });
+    await store.addMessage({ conversationId: c2.id, role: "human", text: "How can I help?" });
     await store.createLead({
       customerId: other.id,
       conversationId: c2.id,
       name: "x",
-      phone: "09121234567",
+      phone: "+1 202-555-0111",
       interest: "y",
     });
     expect(await store.stats()).toMatchObject({

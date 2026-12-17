@@ -2,61 +2,65 @@ import type { DeliveryState } from "../core/events.js";
 import type { Channel, ConversationStatus, LeadStatus } from "../core/types.js";
 
 export const TOOL_LABELS: Record<string, string> = {
-  search_products: "جست‌وجوی محصول",
-  get_order_status: "پیگیری سفارش",
-  create_lead: "ثبت سرنخ فروش",
-  request_human: "ارجاع به همکار",
-  search_knowledge_base: "جست‌وجو در اسناد",
+  search_products: "Product search",
+  get_order_status: "Order lookup",
+  create_lead: "New sales lead",
+  request_human: "Human handoff",
+  search_knowledge_base: "Document search",
 };
 
 export const STATUS_LABELS: Record<ConversationStatus, string> = {
-  bot: "ایجنت",
-  human: "همکار",
-  closed: "بسته",
+  bot: "Agent",
+  human: "Teammate",
+  closed: "Closed",
 };
 
 export const LEAD_LABELS: Record<LeadStatus, string> = {
-  new: "جدید",
-  contacted: "تماس گرفته شد",
-  qualified: "مشتری جدی",
-  won: "خرید کرد",
-  lost: "منصرف شد",
+  new: "New",
+  contacted: "Contacted",
+  qualified: "Qualified",
+  won: "Won",
+  lost: "Lost",
 };
 
 export const CHANNEL_LABELS: Record<Channel, string> = {
-  web: "وب‌سایت",
-  telegram: "تلگرام",
-  bale: "بله",
+  web: "Website",
+  telegram: "Telegram",
+  bale: "Bale",
 };
 
 export const EVENT_LABELS: Record<string, string> = {
-  "lead.created": "سرنخ جدید",
-  "lead.updated": "به‌روزرسانی سرنخ",
-  "handoff.requested": "ارجاع به همکار",
-  "agent.replied": "پاسخ ایجنت",
+  "lead.created": "New lead",
+  "lead.updated": "Lead updated",
+  "handoff.requested": "Handoff",
+  "agent.replied": "Agent reply",
 };
 
 export const DELIVERY_LABELS: Record<DeliveryState, string> = {
-  pending: "در صف",
-  sent: "ارسال شد",
-  failed: "ناموفق",
-  not_configured: "وبهوک تنظیم نشده",
-  demo: "نسخه‌ی نمایشی",
+  pending: "Queued",
+  sent: "Sent",
+  failed: "Failed",
+  not_configured: "No webhook set",
+  demo: "Demo",
 };
 
-const time = new Intl.DateTimeFormat("fa-IR", { hour: "2-digit", minute: "2-digit" });
-const relative = new Intl.RelativeTimeFormat("fa", { numeric: "auto" });
-const number = new Intl.NumberFormat("fa-IR");
-const percent = new Intl.NumberFormat("fa-IR", { style: "percent", maximumFractionDigits: 0 });
+const time = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
+const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+const number = new Intl.NumberFormat("en-US");
+const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 0 });
 
 export const formatTime = (iso: string) => time.format(new Date(iso));
 export const formatNumber = (n: number) => number.format(n);
 export const formatPercent = (n: number) => percent.format(n);
 
+/** "1 product", "3 products"; "1 reply", "2 replies" with the plural given. */
+export const plural = (n: number, one: string, many = `${one}s`) =>
+  `${formatNumber(n)} ${n === 1 ? one : many}`;
+
 export function timeAgo(iso: string | null): string {
   if (!iso) return "";
   const seconds = Math.round((new Date(iso).getTime() - Date.now()) / 1000);
-  if (Math.abs(seconds) < 45) return "همین حالا";
+  if (Math.abs(seconds) < 45) return "just now";
   const minutes = Math.round(seconds / 60);
   if (Math.abs(minutes) < 60) return relative.format(minutes, "minute");
   const hours = Math.round(minutes / 60);
@@ -64,30 +68,35 @@ export function timeAgo(iso: string | null): string {
   return relative.format(Math.round(hours / 24), "day");
 }
 
+/** "Sarah Miller" → "SM". */
 export function initials(name: string | null): string {
-  return name?.trim()[0] ?? "؟";
+  const letters = (name ?? "")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => [...word][0] ?? "")
+    .join("");
+  return letters.toUpperCase() || "?";
 }
 
 /** One line about what a tool returned, for the transcript. */
 export function toolSummary(name: string, output: unknown, isError: boolean): string {
   const o = (output ?? {}) as Record<string, unknown>;
-  if (isError) return `خطا: ${String(o.details ?? o.error ?? "نامشخص")}`;
+  if (isError) return `Error: ${String(o.details ?? o.error ?? "unknown")}`;
   switch (name) {
     case "search_products":
-      return Number(o.count) > 0 ? `${formatNumber(Number(o.count))} محصول پیدا شد` : "محصولی پیدا نشد";
+      return Number(o.count) > 0 ? `${plural(Number(o.count), "product")} found` : "No products found";
     case "get_order_status":
       return o.found
-        ? `سفارش ${String(o.order_code)}: ${String(o.status_text)}`
-        : "سفارشی با این مشخصات نبود";
+        ? `Order ${String(o.order_code)}: ${String(o.status_text)}`
+        : "No order with these details";
     case "create_lead":
-      return o.updated
-        ? `سرنخ #${formatNumber(Number(o.lead_id))} به‌روز شد`
-        : `سرنخ #${formatNumber(Number(o.lead_id))} ثبت شد`;
+      return o.updated ? `Lead #${String(o.lead_id)} updated` : `Lead #${String(o.lead_id)} created`;
     case "request_human":
-      return "گفت‌وگو به همکار سپرده شد";
+      return "Handed to a teammate";
     case "search_knowledge_base":
-      return "پاسخ از اسناد فروشگاه";
+      return "Answer from the shop's documents";
     default:
-      return "انجام شد";
+      return "Done";
   }
 }

@@ -25,11 +25,7 @@ export function StatusBadge({ status }: { status: ConversationStatus }) {
 }
 
 function Json({ value }: { value: unknown }) {
-  return (
-    <pre className="json" dir="ltr">
-      {JSON.stringify(value, null, 2)}
-    </pre>
-  );
+  return <pre className="json">{JSON.stringify(value, null, 2)}</pre>;
 }
 
 /** One tool call in the transcript: what the agent asked for, what came back, how long it took. */
@@ -42,18 +38,18 @@ export function ToolCard({ message }: { message: Message }) {
       <button type="button" className="tool-head" onClick={() => setOpen(!open)} aria-expanded={open}>
         <ToolIcon />
         <span className="tool-name">{TOOL_LABELS[tool.name] ?? tool.name}</span>
-        <code dir="ltr">{tool.name}</code>
+        <code>{tool.name}</code>
         <span className="tool-summary">{toolSummary(tool.name, tool.output, tool.isError)}</span>
         <span className="tool-time">{formatNumber(tool.durationMs)} ms</span>
       </button>
       {open && (
         <div className="tool-body">
           <div>
-            <span className="label">ورودی</span>
+            <span className="label">Input</span>
             <Json value={tool.input} />
           </div>
           <div>
-            <span className="label">خروجی</span>
+            <span className="label">Output</span>
             <Json value={tool.output} />
           </div>
         </div>
@@ -64,14 +60,14 @@ export function ToolCard({ message }: { message: Message }) {
 
 const CODE = /([A-Za-z]{2,5}-\d{3,})/;
 
-/** Message text with order and tracking codes (AS-10234, TRK-58213) kept left-to-right on one line. */
+/** Message text with order and tracking codes (AS-10234, TRK-58213) kept on one line. */
 export function RichText({ text }: { text: string }) {
   return text.split(CODE).map((part, i) =>
     i % 2 === 1 ? (
       // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one string never reorder
-      <bdi key={i} dir="ltr" className="code">
+      <span key={i} className="code">
         {part}
-      </bdi>
+      </span>
     ) : (
       part
     ),
@@ -79,7 +75,7 @@ export function RichText({ text }: { text: string }) {
 }
 
 export function Bubble({ message }: { message: Message }) {
-  const who = message.role === "customer" ? "مشتری" : message.role === "agent" ? "ایجنت" : "همکار پشتیبانی";
+  const who = message.role === "customer" ? "Customer" : message.role === "agent" ? "Agent" : "Teammate";
   return (
     <div className={`bubble from-${message.role}`}>
       <div className="bubble-meta">
@@ -89,7 +85,8 @@ export function Bubble({ message }: { message: Message }) {
         <span className="dot">·</span>
         <time>{formatTime(message.createdAt)}</time>
       </div>
-      <div className="bubble-text">
+      {/* dir="auto": a customer may write in a right-to-left language. */}
+      <div className="bubble-text" dir="auto">
         <RichText text={message.text} />
       </div>
     </div>

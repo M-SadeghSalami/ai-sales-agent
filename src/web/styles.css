@@ -39,11 +39,11 @@ body {
 }
 
 body {
-  font-family: "Vazirmatn Variable", Vazirmatn, Tahoma, sans-serif;
+  font-family: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   background: var(--bg);
   color: var(--text);
-  font-size: 15px;
-  line-height: 1.75;
+  font-size: 14.5px;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -87,10 +87,6 @@ select:focus {
 
 .small {
   font-size: 13px;
-}
-
-.flip {
-  transform: scaleX(-1);
 }
 
 /* Layout */
@@ -194,7 +190,7 @@ nav a.active {
   color: #86a7af;
 }
 
-.model bdi {
+.model strong {
   color: #fff;
   font-weight: 600;
 }
@@ -471,7 +467,7 @@ nav a.active {
   height: 100%;
   min-width: 3px;
   border-radius: 999px;
-  background: linear-gradient(270deg, #2dd4bf, #0f766e);
+  background: linear-gradient(90deg, #2dd4bf, #0f766e);
 }
 
 .bar-fill.lead-contacted {
@@ -510,7 +506,8 @@ nav a.active {
 
 .bar-value {
   font-weight: 600;
-  text-align: left;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
 }
 
 .rows {
@@ -590,7 +587,7 @@ nav a.active {
   min-width: 82px;
   color: var(--muted);
   font-size: 12px;
-  text-align: left;
+  text-align: end;
 }
 
 .delivery {
@@ -862,6 +859,7 @@ nav a.active {
   opacity: 0.6;
 }
 
+/* The dashboard is the shop's view: customers on the left, the agent and teammates on the right. */
 .bubble.from-customer {
   align-self: flex-start;
   border-start-start-radius: 4px;
@@ -935,7 +933,6 @@ nav a.active {
   color: var(--muted);
   font-size: 12px;
   white-space: nowrap;
-  direction: ltr;
 }
 
 .tool-body {
@@ -959,7 +956,6 @@ nav a.active {
   background: var(--code-bg);
   font-size: 12px;
   line-height: 1.55;
-  text-align: left;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -1049,9 +1045,9 @@ nav a.active {
 
 .lead-top {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 6px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
 }
 
 .lead-name {
@@ -1067,7 +1063,6 @@ nav a.active {
   color: var(--muted);
   font-family: ui-monospace, Consolas, monospace;
   font-size: 13px;
-  text-align: right;
 }
 
 .lead-foot {
@@ -1138,22 +1133,23 @@ nav a.active {
   white-space: pre-wrap;
 }
 
+/* The widget is the customer's view: their own messages on the right, the shop's on the left. */
 .msg-customer {
-  align-self: flex-start;
-  border-start-start-radius: 4px;
+  align-self: flex-end;
+  border-start-end-radius: 4px;
   background: var(--primary);
   color: #fff;
 }
 
 .msg-agent {
-  align-self: flex-end;
-  border-start-end-radius: 4px;
+  align-self: flex-start;
+  border-start-start-radius: 4px;
   background: var(--surface);
 }
 
 .msg-human {
-  align-self: flex-end;
-  border-start-end-radius: 4px;
+  align-self: flex-start;
+  border-start-start-radius: 4px;
   background: var(--amber-soft);
 }
 

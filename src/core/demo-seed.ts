@@ -7,23 +7,23 @@ export const DEMO_CHATS: Array<{ channel: Channel; externalId: string; name: str
   {
     channel: "web",
     externalId: "demo-web-1",
-    name: "سارا رضایی",
+    name: "Sarah Miller",
     messages: [
-      "سلام، هدفون بی‌سیم زیر ۴ میلیون دارید؟",
-      "می‌خوام H7 رو بخرم. اسمم سارا رضایی است، شماره‌ام ۰۹۱۲۱۲۳۴۵۶۷",
+      "Hi, do you have wireless headphones under $150?",
+      "I'd like to buy the H7. I'm Sarah Miller, my number is (202) 555-0187.",
     ],
   },
   {
     channel: "telegram",
     externalId: "demo-tg-1",
-    name: "علی محمدی",
-    messages: ["سلام، سفارش AS-10234 من کجاست؟", "۰۹۳۵۱۲۳۴۵۶۷"],
+    name: "Alex Chen",
+    messages: ["Hi, where is my order AS-10234?", "202-555-0143"],
   },
   {
     channel: "bale",
     externalId: "demo-bale-1",
-    name: "مریم احمدی",
-    messages: ["کابل شارژ تایپ‌سی دارید؟", "می‌خوام با یک کارشناس صحبت کنم"],
+    name: "Maria Lopez",
+    messages: ["Do you have a USB-C charging cable?", "Can I talk to a real person?"],
   },
 ];
 

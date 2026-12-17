@@ -1,4 +1,4 @@
-# ایجنت هوش مصنوعی فروش و پشتیبانی، با پنل CRM
+# AI sales and support agent with a CRM dashboard
 
 [![CI](https://github.com/M-SadeghSalami/ai-sales-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/M-SadeghSalami/ai-sales-agent/actions/workflows/ci.yml)
 [![Demo](https://github.com/M-SadeghSalami/ai-sales-agent/actions/workflows/pages.yml/badge.svg)](https://m-sadeghsalami.github.io/ai-sales-agent/)
@@ -7,85 +7,86 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-یک ایجنت که در وب‌سایت، تلگرام و بله به مشتری‌های یک فروشگاه جواب می‌دهد. برای جواب دادن از ابزار استفاده می‌کند:
-- در کاتالوگ محصول جست‌وجو می‌کند.
-- وضعیت سفارش را پیگیری می‌کند، ولی فقط وقتی شماره‌ی موبایل خریدار درست باشد.
-- اگر مشتری قصد خرید داشته باشد، سرنخ فروش ثبت می‌کند.
-- هر جا لازم باشد، گفت‌وگو را به یک همکار انسانی می‌سپارد.
+An agent that answers a shop's customers on the website, on Telegram and on Bale (an Iranian messenger with a Telegram-compatible bot API). It answers with tools:
+- It searches the product catalog.
+- It looks up orders, but only when the buyer's phone number matches.
+- It records a sales lead when a customer wants to buy.
+- It hands the conversation to a human teammate whenever that is needed.
 
-کنارش یک پنل CRM با React هست. در این پنل همه‌ی گفت‌وگوها، ابزارهایی که ایجنت صدا زده و سرنخ‌های فروش دیده می‌شوند، و همکار پشتیبانی هم می‌تواند از همین‌جا جواب بدهد. هر رویداد هم با امضای HMAC برای n8n یا CRM فرستاده می‌شود.
+Next to it is a React CRM dashboard. It shows every conversation, every tool the agent called and every sales lead, and a support teammate can reply from it. Every event is also sent to n8n or a CRM with an HMAC signature.
 
-**[پنل را در مرورگر امتحان کنید](https://m-sadeghsalami.github.io/ai-sales-agent/)**: نسخه‌ی نمایشی کامل داخل مرورگر اجرا می‌شود و سرور ندارد. به‌جای مدل زبانی، ایجنت قاعده‌محور جواب می‌دهد و محصولات و سفارش‌ها ساختگی‌اند. در بخش «آزمایش ایجنت» جای مشتری بنویسید و ببینید ایجنت کدام ابزار را با چه ورودی‌ای صدا می‌زند.
+**[Try the dashboard in your browser](https://m-sadeghsalami.github.io/ai-sales-agent/)**: the full demo runs inside the browser, with no server. A rule-based agent answers instead of a language model, and the products and orders are made up. In the "Agent playground", write as a customer and watch which tool the agent calls, with what input.
 
-![آزمایش ایجنت: گفت‌وگو و ابزارهای صدازده‌شده](docs/screenshots/playground.png)
+![Agent playground: a chat and the tools the agent called](docs/screenshots/playground.png)
 
-*سمت چپ، «پشت صحنه»ی هر جواب است: ابزارهایی که ایجنت صدا زد، با ورودی و خروجی و زمان اجرا. در این تصویر مدل زبانی تنظیم نشده و ایجنت قاعده‌محور ابزارها را انتخاب کرده است. با تنظیم Claude یا یک مدل سازگار با OpenAI، همین ابزارها را مدل انتخاب می‌کند.*
+*On the right is the "behind the scenes" view of each reply: the tools the agent called, with their input, output and run time. No language model is configured in this screenshot, so the rule-based agent picked the tools. With Claude or an OpenAI-compatible model configured, the model picks the same tools.*
 
-## ویژگی‌ها
+## Features
 
-- **ایجنت با ابزار:**
-  - حلقه‌ی ایجنت مستقل از سرویس مدل نوشته شده است.
-  - ورودی هر ابزار با zod بررسی می‌شود.
-  - هر فراخوانی، با ورودی و خروجی و مدت اجرایش، ثبت می‌شود و در پنل دیده می‌شود.
-- **انتخاب آزاد مدل زبانی:**
-  - Claude از طریق SDK رسمی Anthropic، با ابزارهای strict، تنظیم effort، prompt caching و fallback سمت سرور وقتی مدل درخواستی را رد کند
-  - هر سرور سازگار با OpenAI، مثل OpenAI، سرویس‌های واسط داخلی، یا **Ollama برای اجرای کاملاً محلی**
-  - بدون هیچ مدلی، با ایجنت قاعده‌محور برای نسخه‌ی نمایشی و تست
-- **سه کانال با یک ایجنت:**
-  - ویجت وب
-  - ربات تلگرام
-  - ربات بله، با همان کد و فقط با آدرس API متفاوت
-  - ربات‌ها هم با webhook کار می‌کنند و هم با long polling. حالت polling آدرس عمومی و HTTPS لازم ندارد.
-- **تحویل به همکار:**
-  - گفت‌وگو به همکار سپرده می‌شود وقتی:
-    - مشتری بخواهد؛
-    - ایجنت به نتیجه نرسد؛
-    - سرویس مدل در دسترس نباشد.
-  - تا وقتی همکار گفت‌وگو را برنگردانده، ایجنت ساکت می‌ماند.
-  - همکار از پنل جواب می‌دهد و جوابش در همان کانال به مشتری می‌رسد.
-  - ایجنت بعداً جواب‌های همکار را در تاریخچه می‌بیند.
-- **پنل CRM:**
-  - نمای کلی: درصد گفت‌وگوهای بدون نیاز به همکار، پرکاربردترین ابزارها و قیف فروش
-  - فهرست گفت‌وگوها با جزئیات هرکدام
-  - تابلوی کانبان سرنخ‌ها
-  - صفحه‌ی آزمایش ایجنت
-  - حالت روشن و تیره
-- **اتصال به n8n و CRM:**
-  - چهار نوع رویداد با امضای HMAC-SHA256 فرستاده می‌شود. اگر ارسال خطا بدهد، هر رویداد در مجموع تا سه بار فرستاده می‌شود.
-  - یک [workflow آماده‌ی n8n](#workflow-آماده-سرنخ-و-درخواست-همکار-در-تلگرام) هم هست. در CI، داخل n8n واقعی و با رویدادهای ایجنت امتحان می‌شود.
-- **پایگاه دانش:** اگر یک سرور [persian-rag-assistant](https://github.com/M-SadeghSalami/persian-rag-assistant) وصل شود، ایجنت سؤال‌های مربوط به قوانین فروشگاه، مثل ارسال و مرجوعی، را از روی اسناد جواب می‌دهد.
-- **فارسیِ درست:**
-  - «ي/ی» و «ك/ک» یکسان می‌شوند.
-  - ارقام فارسی و عربی خوانده می‌شوند.
-  - نیم‌فاصله درست مدیریت می‌شود.
-  - شماره‌ی موبایل در هر قالبی پذیرفته می‌شود: ‎+98، ‎0098، با فاصله یا با خط تیره.
-  - کد سفارش به هر شکلی نوشته شود شناخته می‌شود: «as10234»، «AS 10234» یا با ارقام فارسی.
-  - مبلغ‌ها به تومان و تاریخ‌ها به شمسی نوشته می‌شوند.
-- **آماده‌ی استقرار:**
-  - Docker با اجرای بدون root و healthcheck
-  - Docker Compose با سرویس‌های اختیاری n8n و ربات
-  - CI که lint و بررسی نوع و تست‌ها را روی Node 22، 24 و 26 اجرا می‌کند و کانتینر را می‌سازد و امتحان می‌کند
-  - ایمیج آماده روی GHCR
+- **An agent with tools:**
+  - The agent loop does not depend on any one model provider.
+  - Every tool input is validated with zod.
+  - Every call is recorded with its input, output and duration, and shows up in the dashboard.
+- **Any language model:**
+  - Claude through the official Anthropic SDK, with strict tools, effort control, prompt caching and server-side fallback when the requested model declines
+  - Any OpenAI-compatible server: OpenAI, an internal gateway, or **Ollama for a fully local setup**
+  - No model at all, with the rule-based agent for the demo and the tests
+  - With a language model, the agent replies in the customer's language (English by default). The rule-based agent understands English only.
+- **Three channels, one agent:**
+  - A web chat widget
+  - A Telegram bot
+  - A Bale bot, with the same code and only a different API address
+  - The bots work with a webhook or with long polling. Polling needs no public HTTPS address.
+- **Handoff to a teammate:**
+  - The conversation goes to a teammate when:
+    - the customer asks for a person;
+    - the agent cannot finish its reply;
+    - the model provider is unavailable.
+  - The agent stays quiet until a teammate hands the conversation back.
+  - The teammate replies from the dashboard, and the reply reaches the customer on the same channel.
+  - The agent later sees the teammate's replies in the history.
+- **CRM dashboard:**
+  - Overview: the share of conversations handled without a teammate, the most used tools and the sales funnel
+  - A list of conversations, with the details of each one
+  - A kanban board of leads
+  - An agent playground
+  - Light and dark mode
+- **n8n and CRM integration:**
+  - Four kinds of events are sent, signed with HMAC-SHA256. When a delivery fails, each event is sent up to three times in total.
+  - There is also a [ready-made n8n workflow](#ready-made-workflow-leads-and-handoffs-in-telegram). CI tests it inside a real n8n, with the agent's own events.
+- **Knowledge base:** when a [persian-rag-assistant](https://github.com/M-SadeghSalami/persian-rag-assistant) server is connected, the agent answers questions about the shop's policies, such as shipping and returns, from its documents.
+- **Text handling:**
+  - Matching ignores case and plurals: "Headphones" finds "headphone".
+  - "USB C", "usb-c" and "Type-C" are the same word.
+  - Phone numbers are accepted in the common formats: "+1 202-555-0143", "(202) 555-0143" or "2025550143", and international numbers with their country code. Two numbers match when their last ten digits do.
+  - Order codes are recognized however they are typed: "as10234", "AS 10234" or "order #10234".
+  - Budgets such as "under $150", "up to $1,299" or "$90 max" become a price limit.
+  - Prices are written in US dollars and dates in the shop's time zone.
+- **Ready to deploy:**
+  - Docker, running as a non-root user, with a healthcheck
+  - Docker Compose with optional n8n and bot services
+  - CI that runs lint, type checks and tests on Node 22, 24 and 26, then builds and tests the container
+  - A ready-made image on GHCR
 
-## تصویرها
+## Screenshots
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png">
-  <img alt="نمای کلی پنل" src="docs/screenshots/overview.png">
+  <img alt="Dashboard overview" src="docs/screenshots/overview.png">
 </picture>
 
-*نمای کلی: شاخص‌ها، ابزارهای پرکاربرد، قیف فروش و رویدادهایی که به webhook رفته‌اند. داده‌ها از چند گفت‌وگوی نمونه است که با ایجنت قاعده‌محور روی سرور اجرا شده‌اند. رویدادها هم واقعاً به یک گیرنده‌ی محلی فرستاده شده‌اند و امضای همه‌شان درست بوده است.*
+*Overview: KPIs, the most used tools, the sales funnel and the events sent to the webhook. The data comes from a few sample chats run through the rule-based agent on the server. The events were really sent to a local receiver, and every signature checked out.*
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/conversation-dark.png">
-  <img alt="جزئیات یک گفت‌وگو" src="docs/screenshots/conversation.png">
+  <img alt="A conversation in detail" src="docs/screenshots/conversation.png">
 </picture>
 
-*پیگیری سفارش در تلگرام. ایجنت پیش از گفتن وضعیت سفارش، شماره‌ی موبایل را می‌پرسد و ابزار فقط وقتی جواب می‌دهد که شماره با سفارش بخواند.*
+*Order tracking on Telegram. The agent asks for the phone number before it gives the order status, and the tool answers only when the number matches the order.*
 
-![تابلوی سرنخ‌های فروش](docs/screenshots/leads.png)
+![Sales leads board](docs/screenshots/leads.png)
 
-## معماری
+## Architecture
 
 ```mermaid
 flowchart LR
@@ -101,203 +102,204 @@ flowchart LR
     A -->|signed events| N[n8n / CRM]
 ```
 
-برای هر پیام مشتری:
+For each customer message:
 
-1. پیام ذخیره می‌شود. اگر گفت‌وگو دست همکار باشد، کار همین‌جا تمام می‌شود و ایجنت جوابی نمی‌دهد.
-2. تاریخچه‌ی گفت‌وگو و تعریف ابزارها به مدل داده می‌شود. مدل می‌تواند در هر دور یک یا چند ابزار را صدا بزند.
-3. ورودی هر ابزار بررسی و ابزار اجرا می‌شود. نتیجه به‌عنوان «داده» به مدل برمی‌گردد، نه دستور. هر فراخوانی هم در پایگاه داده ثبت می‌شود.
-4. حداکثر پنج دور ابزار اجرا می‌شود. بعد از آن، جواب برای مشتری فرستاده می‌شود و رویداد مربوط به webhook می‌رود. اگر ایجنت به نتیجه نرسد یا سرویس مدل خطا بدهد، مشتری پیام عذرخواهی می‌گیرد و گفت‌وگو به همکار سپرده می‌شود.
+1. The message is saved. If a teammate has the conversation, processing stops here and the agent does not reply.
+2. The conversation history and the tool definitions go to the model. In each round the model can call one or more tools.
+3. Each tool's input is validated and the tool runs. The result goes back to the model as data, not as instructions, and every call is recorded in the database.
+4. Tools run for at most five rounds. Then the reply goes to the customer and the matching event goes to the webhook. If the agent cannot finish or the model provider fails, the customer gets an apology and the conversation goes to a teammate.
 
-### ابزارها
+### Tools
 
-| ابزار | کار | محافظ |
+| Tool | What it does | Safeguard |
 |---|---|---|
-| `search_products` | جست‌وجو در کاتالوگ با سقف قیمت اختیاری | ورودی بودجه با ارقام فارسی هم پذیرفته می‌شود |
-| `get_order_status` | وضعیت، روش ارسال، کد رهگیری و زمان تحویل | کد سفارش و شماره‌ی موبایل هر دو لازم‌اند. برای «سفارش پیدا نشد» و «شماره نمی‌خواند» یک جواب برمی‌گردد تا نشود با حدس زدن، سفارش دیگران را دید. |
-| `create_lead` | ثبت سرنخ فروش با نام، شماره و محصول موردنظر | سرنخِ باز همان مشتری به‌روز می‌شود و سرنخ تکراری ساخته نمی‌شود |
-| `request_human` | سپردن گفت‌وگو به همکار، با دلیل | تا همکار گفت‌وگو را برنگرداند، ایجنت جواب نمی‌دهد |
-| `search_knowledge_base` | جواب سؤال از روی اسناد فروشگاه | فقط وقتی `RAG_API_URL` تنظیم شده باشد به مدل داده می‌شود |
+| `search_products` | Searches the catalog, with an optional price limit | The budget is a number of dollars; strings such as "$1,299", which some gateways send, are accepted too |
+| `get_order_status` | Status, carrier, tracking code and delivery estimate | Needs both the order code and the phone number. "No such order" and "wrong phone number" get the same answer, so guessing codes reveals nobody's order. |
+| `create_lead` | Records a sales lead with the name, phone number and product wanted | The customer's open lead is updated instead of creating a duplicate |
+| `request_human` | Hands the conversation to a teammate, with a reason | The agent does not reply until a teammate hands the conversation back |
+| `search_knowledge_base` | Answers a question from the shop's documents | Offered to the model only when `RAG_API_URL` is set |
 
-## راه‌اندازی سریع
+## Quick start
 
-### با ایمیج آماده
+### With the ready-made image
 
 ```bash
-docker run -d -p 3000:3000 -v agent-data:/data ghcr.io/m-sadeghsalami/ai-sales-agent:1.0.0
+docker run -d -p 3000:3000 -v agent-data:/data ghcr.io/m-sadeghsalami/ai-sales-agent:1.1.0
 ```
 
-پنل روی `http://localhost:3000` باز می‌شود. ایمیج برای linux/amd64 و linux/arm64 ساخته شده است. برای تنظیم مدل زبانی یا ربات، `--env-file .env` را هم اضافه کنید.
+The dashboard opens on `http://localhost:3000`. The image is built for linux/amd64 and linux/arm64. To configure a language model or a bot, add `--env-file .env`.
 
-هر نسخه با یک tag منتشر می‌شود. ایمیج، پیش از ساخته شدن release، با یک گفت‌وگو امتحان می‌شود. تغییرات هر نسخه در [CHANGELOG.md](CHANGELOG.md) است.
+Each version is published with a tag. Before the release is created, the image is tested with a chat. The changes in each version are in [CHANGELOG.md](CHANGELOG.md).
 
-### بدون Docker
+### Without Docker
 
-به Node.js نسخه‌ی 22.13 یا بالاتر نیاز است.
+You need Node.js 22.13 or later.
 
 ```bash
 npm ci
 npm run build
 npm start          # http://localhost:3000
-npm run seed       # اختیاری: چند گفت‌وگوی نمونه برای پنل
+npm run seed       # optional: a few sample chats for the dashboard
 ```
 
-بدون هیچ تنظیمی، ایجنت قاعده‌محور جواب می‌دهد. برای وصل کردن مدل زبانی، `.env.example` را به `.env` کپی کنید و کلید را بنویسید.
+With no configuration, the rule-based agent replies. To connect a language model, copy `.env.example` to `.env` and add the key.
 
-برای توسعه، `npm run dev` سرور را اجرا می‌کند و `npm run dev:web` پنل را با Vite.
+For development, `npm run dev` runs the server and `npm run dev:web` runs the dashboard with Vite.
 
-### با Docker
+### With Docker Compose
 
 ```bash
-docker compose up -d                       # ایجنت و پنل روی پورت 3000
-docker compose --profile n8n up -d         # به‌علاوه‌ی n8n روی پورت 5678
-docker compose --profile bot up -d         # به‌علاوه‌ی ربات تلگرام یا بله با long polling
+docker compose up -d                       # the agent and dashboard on port 3000
+docker compose --profile n8n up -d         # plus n8n on port 5678
+docker compose --profile bot up -d         # plus the Telegram or Bale bot with long polling
 ```
 
-پایگاه داده در volume ذخیره می‌شود و کانتینر با کاربر غیر root اجرا می‌شود.
+The database is kept in a volume, and the container runs as a non-root user.
 
-## انتخاب مدل زبانی
+## Choosing a language model
 
-| حالت | تنظیم | توضیح |
+| Mode | Setting | Notes |
 |---|---|---|
-| Claude | `ANTHROPIC_API_KEY` | مدل پیش‌فرض `claude-opus-5-5` است. برای تعیین عمق فکر کردن مدل، `LLM_EFFORT` را بین `low` تا `max` تنظیم کنید. |
-| سازگار با OpenAI | `OPENAI_BASE_URL` و `LLM_MODEL` | مثلاً `http://localhost:11434/v1` برای Ollama. اگر سرویس کلید بخواهد، `OPENAI_API_KEY` را هم بنویسید. |
-| قاعده‌محور | هیچ | برای نسخه‌ی نمایشی و تست. فقط چند الگوی رایج جمله را می‌شناسد. |
+| Claude | `ANTHROPIC_API_KEY` | The default model is `claude-opus-5-5`. Set `LLM_EFFORT` between `low` and `max` to choose how deeply the model thinks. |
+| OpenAI-compatible | `OPENAI_BASE_URL` and `LLM_MODEL` | For example `http://localhost:11434/v1` for Ollama. If the service needs a key, set `OPENAI_API_KEY` too. |
+| Rule-based | nothing | For the demo and the tests. It knows only a few common sentence patterns. |
 
-حالت پیش‌فرض `LLM_PROVIDER=auto` است: اگر کلید Anthropic باشد Claude، وگرنه اگر سرور سازگار با OpenAI تنظیم شده باشد همان، وگرنه ایجنت قاعده‌محور. همه‌ی تنظیم‌ها با توضیح در [.env.example](.env.example) آمده‌اند.
+The default is `LLM_PROVIDER=auto`: Claude if there is an Anthropic key, otherwise an OpenAI-compatible server if one is configured, otherwise the rule-based agent. Every setting is described in [.env.example](.env.example).
 
-## ربات تلگرام یا بله
+## Telegram or Bale bot
 
-1. از BotFather در تلگرام، یا از «بله‌فادر» در بله، توکن بگیرید و در `TELEGRAM_BOT_TOKEN` بنویسید. برای بله، `BOT_CHANNEL=bale` را هم اضافه کنید.
-2. یکی از این دو روش را انتخاب کنید:
-   - **long polling:** `npm run telegram:poll`، یا سرویس `bot` در Docker Compose. آدرس عمومی لازم ندارد.
-   - **webhook:** `TELEGRAM_WEBHOOK_SECRET` را تنظیم کنید و آدرس `https://<دامنه>/api/telegram/webhook/<secret>` را با `setWebhook` به Bot API بدهید.
+1. Get a token from BotFather in Telegram, or from Bale's BotFather in Bale, and put it in `TELEGRAM_BOT_TOKEN`. For Bale, also set `BOT_CHANNEL=bale`.
+2. Pick one of two ways to receive messages:
+   - **Long polling:** `npm run telegram:poll`, or the `bot` service in Docker Compose. It needs no public address.
+   - **Webhook:** set `TELEGRAM_WEBHOOK_SECRET` and give the Bot API the address `https://<domain>/api/telegram/webhook/<secret>` with `setWebhook`.
 
-ربات فقط به گفت‌وگوهای خصوصی جواب می‌دهد. پیام‌های بلند به چند پیام تقسیم می‌شوند.
+The bot answers private chats only. Long replies are split into several messages.
 
-## اتصال به n8n و CRM
+## n8n and CRM integration
 
-اگر `WEBHOOK_URL` تنظیم شود، هر رویداد با POST به آن آدرس فرستاده می‌شود:
+When `WEBHOOK_URL` is set, every event is POSTed to that address:
 
-| رویداد | چه وقت |
+| Event | When |
 |---|---|
-| `lead.created` | ایجنت سرنخ فروش تازه ثبت کرد |
-| `lead.updated` | ایجنت یا همکار (از پنل) سرنخ را تغییر داد. وضعیت قبلی هم در `previous_status` می‌آید. |
-| `handoff.requested` | گفت‌وگو به همکار سپرده شد |
-| `agent.replied` | ایجنت جواب داد، با فهرست ابزارهای استفاده‌شده |
+| `lead.created` | The agent recorded a new sales lead |
+| `lead.updated` | The agent or a teammate (from the dashboard) changed a lead. The previous status comes in `previous_status`. |
+| `handoff.requested` | The conversation was handed to a teammate |
+| `agent.replied` | The agent replied, with the list of tools it used |
 
-هدرهای هر درخواست `x-event-id`، `x-event-type` و `x-signature-256` هستند. مقدار `x-signature-256` برابر با `sha256=` و بعد HMAC-SHA256 بدنه‌ی درخواست با `WEBHOOK_SECRET` است، به همان شکلی که GitHub امضا می‌کند. اگر گیرنده خطای 5xx، 408 یا 429 بدهد یا در دسترس نباشد، رویداد دوباره فرستاده می‌شود: در مجموع تا سه بار، با فاصله‌ی رو به افزایش. وضعیت ارسال هر رویداد در نمای کلی پنل دیده می‌شود.
+Each request carries the headers `x-event-id`, `x-event-type` and `x-signature-256`. The value of `x-signature-256` is `sha256=` followed by the HMAC-SHA256 of the request body with `WEBHOOK_SECRET`, the same way GitHub signs its webhooks. If the receiver returns a 5xx, 408 or 429 error, or cannot be reached, the event is sent again: up to three times in total, with growing delays. The delivery status of each event shows on the dashboard overview.
 
-### workflow آماده: سرنخ و درخواست همکار در تلگرام
+### Ready-made workflow: leads and handoffs in Telegram
 
-فایل [n8n/lead-to-telegram.json](n8n/lead-to-telegram.json) را در n8n import کنید:
+Import [n8n/lead-to-telegram.json](n8n/lead-to-telegram.json) into n8n:
 
 ```text
-Agent event → Verify signature → Reply to agent (200 یا 401) → Format message → Send to Telegram
+Agent event → Verify signature → Reply to agent (200 or 401) → Format message → Send to Telegram
 ```
 
-- **امضا:** امضای هر رویداد بررسی می‌شود. درخواست بی‌امضا یا با امضای غلط جواب 401 می‌گیرد و جلوتر نمی‌رود.
-- **پیام:** برای هر سرنخ تازه و هر درخواست همکار، یک پیام فارسی در تلگرام یا بله فرستاده می‌شود.
-- **راه‌اندازی:** مراحل در یادداشت داخل خود workflow نوشته شده است. سرویس `n8n` در Docker Compose متغیرهای لازم را تنظیم کرده است.
+- **Signature:** every event's signature is checked. A request without a signature, or with a wrong one, gets a 401 and goes no further.
+- **Message:** for each new lead and each handoff, an English message is sent to Telegram or Bale.
+- **Setup:** the steps are in a sticky note inside the workflow. The `n8n` service in Docker Compose already sets the variables it needs.
 
-این workflow دو بار امتحان می‌شود:
+The workflow is tested twice:
 
-1. **تست Vitest:** کد گره‌های Code را روی رویدادهای واقعی ایجنت اجرا می‌کند.
+1. **Vitest test:** runs the code of the Code nodes on real events from the agent.
 2. **CI:**
-   - workflow را در n8n نسخه‌ی 3.6.6 import و منتشر می‌کند.
-   - سرور ایجنت را راه می‌اندازد و یک گفت‌وگوی خرید با آن انجام می‌دهد.
-   - بررسی می‌کند که:
-     - n8n امضای هر سه رویداد را پذیرفته باشد؛
-     - دو درخواست جعلی جواب 401 گرفته باشند؛
-     - فقط یک پیام، حاوی نام و شماره‌ی خریدار، به API تلگرامِ ساختگی رسیده باشد.
+   - imports and publishes the workflow in n8n 3.6.6;
+   - starts the agent server and has a purchase chat with it;
+   - checks that:
+     - n8n accepted the signature of all three events;
+     - two forged requests got a 401;
+     - exactly one message, with the buyer's name and phone number, reached the fake Telegram API.
 
 ## API
 
-| مسیر | دسترسی | کار |
+| Route | Access | What it does |
 |---|---|---|
-| `GET /api/health` | عمومی | وضعیت سرور، مدل و کانال‌ها |
-| `POST /api/chat` | عمومی، با محدودیت تعداد درخواست | پیام ویجت وب: `{sessionId, text, name?}` |
-| `GET /api/chat/:sessionId/messages?after=` | عمومی | پیام‌های تازه‌ی همان گفت‌وگو، مثلاً جواب همکار |
-| `GET /api/stats` | کلید | شاخص‌های نمای کلی |
-| `GET /api/conversations?status=` | کلید | فهرست گفت‌وگوها |
-| `GET /api/conversations/:id` | کلید | جزئیات گفت‌وگو با پیام‌ها و ابزارها |
-| `POST /api/conversations/:id/messages` | کلید | جواب همکار: گفت‌وگو دست همکار می‌افتد و جواب در کانال مشتری فرستاده می‌شود |
-| `POST /api/conversations/:id/status` | کلید | `bot`، `human` یا `closed` |
-| `GET /api/leads?status=` | کلید | سرنخ‌ها |
-| `PATCH /api/leads/:id` | کلید | تغییر وضعیت یا یادداشت سرنخ |
-| `GET /api/events` | کلید | آخرین رویدادها و وضعیت ارسال |
-| `POST /api/telegram/webhook/:secret` | secret در مسیر | به‌روزرسانی‌های Bot API |
+| `GET /api/health` | public | Server status, model and channels |
+| `POST /api/chat` | public, rate-limited | A web widget message: `{sessionId, text, name?}` |
+| `GET /api/chat/:sessionId/messages?after=` | public | New messages in that conversation, such as a teammate's reply |
+| `GET /api/stats` | key | The overview KPIs |
+| `GET /api/conversations?status=` | key | The list of conversations |
+| `GET /api/conversations/:id` | key | A conversation with its messages and tool calls |
+| `POST /api/conversations/:id/messages` | key | A teammate's reply: the conversation goes to the teammate and the reply is sent on the customer's channel |
+| `POST /api/conversations/:id/status` | key | `bot`, `human` or `closed` |
+| `GET /api/leads?status=` | key | Leads |
+| `PATCH /api/leads/:id` | key | Change a lead's status or notes |
+| `GET /api/events` | key | The latest events and their delivery status |
+| `POST /api/telegram/webhook/:secret` | secret in the path | Bot API updates |
 
-«کلید» یعنی هدر `x-api-key` با مقدار `API_KEY`. اگر `API_KEY` تنظیم نشود، این مسیرها باز می‌مانند و سرور هنگام شروع هشدار می‌دهد. پنل کلید را یک بار می‌پرسد.
+"Key" means the `x-api-key` header with the value of `API_KEY`. If `API_KEY` is not set, these routes stay open and the server warns at startup. The dashboard asks for the key once.
 
-## تصمیم‌های طراحی
+## Design decisions
 
-- **حلقه‌ی ایجنت را خودم نوشتم.** دلیلش این بود که ایجنت باید با هر سرویس مدلی کار کند، از Claude تا سرویس‌های واسط داخلی و Ollama. همچنین هر فراخوانی ابزار باید برای پنل ثبت شود و ابزارها مستقیم روی پایگاه داده‌ی خود سرور کار کنند. برای همین از Tool Runner یا سرویس‌های میزبانی‌شده‌ی ایجنت استفاده نکردم. هر سرویس مدل پشت یک رابط کوچک (`ChatModel`) قرار دارد.
-- **تاریخچه فقط اضافه می‌شود.** پاسخ کامل هر مدل، به همان شکلی که برگشته، ذخیره و دوباره فرستاده می‌شود. این برای Claude لازم است، چون بلوک‌های فکر کردن مدل باید بدون تغییر برگردند. اگر سرویس مدل عوض شود، پیام‌های قبلی به قالب ساده‌ی همان سرویس تبدیل می‌شوند.
-- **رد شدن درخواست مدیریت شده است.** اگر مدل جوابی را رد کند، به‌جای متن خالی، پیام مناسب به مشتری فرستاده می‌شود. برای Claude، fallback سمت سرور هم به‌طور پیش‌فرض روشن است.
-- **هسته به محیط وابسته نیست.** حلقه‌ی ایجنت، ابزارها و ایجنت قاعده‌محور در `src/core` هستند و هم در Node و هم در مرورگر اجرا می‌شوند. نسخه‌ی نمایشی GitHub Pages همین کد را با یک store داخل حافظه اجرا می‌کند و کد جداگانه‌ای برای نمایش ندارد.
-- **SQLite داخلی Node.** از `node:sqlite` استفاده شده و وابستگی native یا سرویس جداگانه لازم نیست. پایگاه داده در حالت WAL و با busy timeout باز می‌شود، برای همین ربات polling و سرور وب می‌توانند هم‌زمان از یک فایل استفاده کنند.
+- **I wrote the agent loop myself.** The agent has to work with any model provider, from Claude to internal gateways and Ollama. Every tool call also has to be recorded for the dashboard, and the tools work directly on the server's own database. That is why it does not use the Tool Runner or a hosted agent service. Each model provider sits behind a small interface (`ChatModel`).
+- **The history is append-only.** Each model's full reply is stored exactly as it came back and sent again as is. Claude needs this, because its thinking blocks must come back unchanged. When the model provider changes, earlier messages are converted to that provider's plain format.
+- **Refusals are handled.** If the model declines to answer, the customer gets a proper message instead of empty text. For Claude, server-side fallback is also on by default.
+- **The core does not depend on its environment.** The agent loop, the tools and the rule-based agent live in `src/core` and run both in Node and in the browser. The GitHub Pages demo runs the same code with an in-memory store, with no separate demo code.
+- **Node's built-in SQLite.** It uses `node:sqlite`, so there is no native dependency and no separate service. The database opens in WAL mode with a busy timeout, so the polling bot and the web server can share one file.
 
-## تست
+## Tests
 
 ```bash
-npm test            # 70 تست
+npm test            # 72 tests
 npm run lint        # Biome
 npm run typecheck   # TypeScript strict
 ```
 
-تست‌ها این بخش‌ها را پوشش می‌دهند:
+The tests cover:
 
-- **متن فارسی:** نرمال‌سازی متن، شماره‌ی موبایل، کد سفارش، مبلغ، بودجه و جست‌وجوی کاتالوگ
-- **پایگاه داده:** یک مجموعه‌تست مشترک برای هر دو پیاده‌سازی store، یعنی حافظه و SQLite
-- **حلقه‌ی ایجنت** با یک مدل ساختگی که از روی سناریو جواب می‌دهد:
-  - اجرای ابزار و برگرداندن نتیجه به مدل
-  - ورودی نامعتبر
-  - حریم خصوصی سفارش
-  - سقف دورها
-  - رد شدن درخواست و خطای مدل
-  - تحویل به همکار
-- **سرویس‌های مدل:**
-  - شکل درخواست Claude و OpenAI
-  - برگرداندن بلوک‌های فکر کردن و fallback
-  - آرگومان‌های خراب و خطاهای احراز هویت
-- **API:** احراز هویت، محدودیت تعداد درخواست، جواب همکار و رسیدن آن به تلگرام، و webhook تلگرام
-- **اتصال‌ها:** امضا و تلاش دوباره‌ی webhook، ربات تلگرام و بله، و اتصال به پایگاه دانش
-- **n8n:** کد گره‌های Code روی رویدادهای واقعی ایجنت
+- **Text handling:** normalizing text, phone numbers, order codes, prices, budgets, names and catalog search
+- **Database:** one shared test suite for both store implementations, in memory and SQLite
+- **The agent loop**, with a fake model that answers from a script:
+  - running a tool and returning its result to the model
+  - invalid input
+  - order privacy
+  - the round limit
+  - refusals and model errors
+  - handoff to a teammate
+- **The rule-based agent:** the demo chats, follow-up questions, order checks, budgets and declining what it can't do
+- **Model providers:**
+  - the shape of Claude and OpenAI requests
+  - returning thinking blocks and fallbacks
+  - broken arguments and authentication errors
+- **API:** authentication, rate limiting, a teammate's reply and its delivery to Telegram, and the Telegram webhook
+- **Integrations:** webhook signatures and retries, the Telegram and Bale bot, and the knowledge base connection
+- **n8n:** the code of the Code nodes on real agent events
 
-CI در هر push این کارها را انجام می‌دهد:
+On every push, CI:
 
-1. lint، بررسی نوع، تست‌ها و build را روی Node 22، 24 و 26 اجرا می‌کند.
-2. ایمیج Docker را می‌سازد و امتحان می‌کند:
-   - دو گفت‌وگو با کانتینر انجام می‌دهد: جست‌وجوی محصول و پیگیری سفارش؛
-   - منتظر می‌ماند تا healthcheck سالم شود.
-3. همان آزمون کامل n8n را که بالاتر آمد اجرا می‌کند.
+1. runs lint, type checks, the tests and the build on Node 22, 24 and 26;
+2. builds the Docker image and tests it:
+   - it has two chats with the container: a product search and an order lookup;
+   - it waits for the healthcheck to report healthy;
+3. runs the full n8n test described above.
 
-## ساختار پروژه
+## Project structure
 
 ```text
-src/core/      حلقه‌ی ایجنت، ابزارها، ایجنت قاعده‌محور، کاتالوگ نمونه، متن فارسی (Node و مرورگر)
-src/server/    Fastify، SQLite، اتصال به Claude و OpenAI، تلگرام و بله، webhook، پایگاه دانش
-src/web/       پنل React و API نسخه‌ی نمایشی
-n8n/           workflow آماده
-tests/         تست‌ها (Vitest)
+src/core/      agent loop, tools, rule-based agent, sample catalog, text helpers (Node and browser)
+src/server/    Fastify, SQLite, Claude and OpenAI clients, Telegram and Bale, webhooks, knowledge base
+src/web/       React dashboard and the demo's in-browser API
+n8n/           ready-made workflow
+tests/         tests (Vitest)
 ```
 
-## محدودیت‌ها و قدم‌های بعدی
+## Limits and next steps
 
-- **هنوز با مدل زبانی واقعی امتحان نشده است.** این پروژه بدون کلید API ساخته شده است. اتصال‌های Claude و OpenAI با کلاینت‌های ساختگی و بر اساس typeهای SDKها تست شده‌اند. کیفیت انتخاب ابزار و لحن جواب‌ها را باید با یک کلید واقعی سنجید و prompt را بر اساس آن تنظیم کرد.
-- **ایجنت قاعده‌محور فقط برای نمایش است** و فقط جمله‌های ساده را می‌فهمد.
-- **کاتالوگ و سفارش‌ها نمونه‌اند.** برای فروشگاه واقعی باید رابط `Catalog` را پیاده کرد، مثلاً روی API ووکامرس یا پایگاه داده‌ی فروشگاه.
-- **پنل یک کلید مشترک دارد.** حساب کاربری و نقش جداگانه برای همکاران ندارد.
-- **SQLite برای یک سرور مناسب است.** برای چند سرور، store باید روی PostgreSQL پیاده شود.
-- **جواب‌ها stream نمی‌شوند.** مشتری بعد از آماده شدن کل جواب آن را می‌بیند.
+- **It has not been tested with a real language model yet.** This project was built without an API key. The Claude and OpenAI connections are tested with fake clients, against the SDKs' types. The quality of tool choice and the tone of the replies need to be measured with a real key, and the prompt tuned accordingly.
+- **The rule-based agent is for the demo only**, and it understands only simple sentences.
+- **The catalog and orders are a sample.** For a real shop, implement the `Catalog` interface, for example on top of the WooCommerce or Shopify API or the shop's database.
+- **The dashboard has one shared key.** There are no separate user accounts or roles for teammates.
+- **SQLite fits a single server.** For several servers, the store needs a PostgreSQL implementation.
+- **Replies are not streamed.** The customer sees a reply once it is complete.
 
-## درباره‌ی ساخت
+## How it was built
 
-این پروژه با کمک ابزارهای هوش مصنوعی (Claude Code) نوشته شده است.
-- همه‌ی بخش‌ها تست خودکار دارند.
-- پنل، روی سرور واقعی و هم در نسخه‌ی نمایشی، در مرورگر اجرا و امتحان شده است.
-- ارسال رویدادها به n8n در CI، از سرِ ایجنت تا پیام تلگرام، کامل امتحان می‌شود.
+This project was written with the help of AI tools (Claude Code).
+- Every part has automated tests.
+- The dashboard was run and tried in a browser, both on a real server and in the demo.
+- Event delivery to n8n is tested end to end in CI, from the agent to the Telegram message.
 
-## مجوز
+## License
 
 [MIT](LICENSE)

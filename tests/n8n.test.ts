@@ -59,9 +59,11 @@ let events: AgentEvent[];
 
 beforeAll(async () => {
   const { agent, events: log } = setup(new RulesModel());
-  await agent.handle(web("هدفون بی‌سیم زیر ۴ میلیون دارید؟", "lead-chat-01"));
-  await agent.handle(web("می‌خوام H7 رو بخرم. اسمم سارا رضایی است، شماره‌ام ۰۹۱۲۱۲۳۴۵۶۷", "lead-chat-01"));
-  await agent.handle(web("می‌خواهم با یک کارشناس صحبت کنم", "help-chat-01"));
+  await agent.handle(web("Do you have wireless headphones under $150?", "lead-chat-01"));
+  await agent.handle(
+    web("I'd like to buy the H7. I'm Sarah Miller, my number is (202) 555-0187.", "lead-chat-01"),
+  );
+  await agent.handle(web("Can I talk to a real person?", "help-chat-01"));
   events = log
     .recent()
     .map((r) => r.event)
@@ -95,7 +97,7 @@ describe("n8n workflow", () => {
     const lead = ofType("lead.created");
     const env = { AGENT_WEBHOOK_SECRET: SECRET };
     const tampered = signed(lead);
-    (tampered.json.body as { data: { lead: { phone: string } } }).data.lead.phone = "09000000000";
+    (tampered.json.body as { data: { lead: { phone: string } } }).data.lead.phone = "+1 202-555-0100";
 
     const results = await runCode(
       "Verify signature",
@@ -125,12 +127,13 @@ describe("n8n workflow", () => {
     ]);
     expect(out).toHaveLength(2);
     const [lead, handoff] = out.map((o) => String(o.json.text));
-    expect(lead).toContain("سرنخ فروش تازه");
-    expect(lead).toContain("سارا رضایی");
-    expect(lead).toContain("09121234567");
-    expect(lead).toContain("هدفون بی‌سیم نویزگیر H7");
-    expect(handoff).toContain("منتظر همکار");
-    expect(handoff).toContain("وب‌سایت");
+    expect(lead).toContain("New sales lead");
+    expect(lead).toContain("Sarah Miller (website)");
+    expect(lead).toContain("+1 202-555-0187");
+    expect(lead).toContain("Buy H7 Wireless Noise-Cancelling Headphones");
+    expect(handoff).toContain("waiting for a teammate");
+    expect(handoff).toContain("Test Customer (website)");
+    expect(handoff).toContain("The customer asked to talk to a person");
   });
 
   it("sends the formatted text to the chat set in the Telegram node", () => {

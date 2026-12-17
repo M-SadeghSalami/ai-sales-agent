@@ -41,9 +41,9 @@ function claude(handler: (r: RecordedRequest) => Response | unknown, fallbacks =
 
 describe("Claude (Anthropic SDK)", () => {
   it("sends strict tools, effort, caching and the fallback beta", async () => {
-    const { model, requests } = claude(() => claudeMessage([{ type: "text", text: "سلام!" }]));
-    const reply = await model.reply(request([{ role: "user", text: "سلام" }]));
-    expect(reply).toMatchObject({ text: "سلام!", toolCalls: [], stop: "end", model: "claude-opus-5-5" });
+    const { model, requests } = claude(() => claudeMessage([{ type: "text", text: "Hi!" }]));
+    const reply = await model.reply(request([{ role: "user", text: "Hi" }]));
+    expect(reply).toMatchObject({ text: "Hi!", toolCalls: [], stop: "end", model: "claude-opus-5-5" });
 
     const sent = requests[0] as RecordedRequest;
     expect(sent.url).toContain("/v1/messages");
@@ -55,7 +55,7 @@ describe("Claude (Anthropic SDK)", () => {
       fallbacks: "default",
       output_config: { effort: "medium" },
       cache_control: { type: "ephemeral" },
-      messages: [{ role: "user", content: "سلام" }],
+      messages: [{ role: "user", content: "Hi" }],
       tools: [{ name: "search_products", strict: true, input_schema: { additionalProperties: false } }],
     });
     expect(sent.body).not.toHaveProperty("thinking");
@@ -64,7 +64,7 @@ describe("Claude (Anthropic SDK)", () => {
 
   it("can run without the fallback beta", async () => {
     const { model, requests } = claude(() => claudeMessage([{ type: "text", text: "ok" }]), false);
-    await model.reply(request([{ role: "user", text: "سلام" }]));
+    await model.reply(request([{ role: "user", text: "Hi" }]));
     expect(requests[0]?.headers.get("anthropic-beta") ?? "").not.toContain("server-side-fallback");
     expect(requests[0]?.body).not.toHaveProperty("fallbacks");
   });
@@ -72,26 +72,26 @@ describe("Claude (Anthropic SDK)", () => {
   it("returns tool calls and replays Claude's turn unchanged, thinking included", async () => {
     const content = [
       { type: "thinking", thinking: "", signature: "sig-abc" },
-      { type: "text", text: "بگذارید نگاه کنم.", citations: null },
+      { type: "text", text: "Let me check.", citations: null },
       {
         type: "tool_use",
         id: "toolu_1",
         name: "search_products",
-        input: { query: "هدفون" },
+        input: { query: "headphones" },
         caller: { type: "direct" },
       },
     ];
     const { model, requests } = claude(() => claudeMessage(content, "tool_use"));
-    const first = await model.reply(request([{ role: "user", text: "هدفون دارید؟" }]));
+    const first = await model.reply(request([{ role: "user", text: "Do you have headphones?" }]));
     expect(first).toMatchObject({
       stop: "tool_use",
-      text: "بگذارید نگاه کنم.",
-      toolCalls: [{ id: "toolu_1", name: "search_products", input: { query: "هدفون" } }],
+      text: "Let me check.",
+      toolCalls: [{ id: "toolu_1", name: "search_products", input: { query: "headphones" } }],
     });
 
     await model.reply(
       request([
-        { role: "user", text: "هدفون دارید؟" },
+        { role: "user", text: "Do you have headphones?" },
         { role: "assistant", text: first.text, toolCalls: first.toolCalls, native: first.native },
         {
           role: "tool",
@@ -100,7 +100,7 @@ describe("Claude (Anthropic SDK)", () => {
       ]),
     );
     expect((requests[1]?.body as { messages: unknown[] } | undefined)?.messages).toEqual([
-      { role: "user", content: "هدفون دارید؟" },
+      { role: "user", content: "Do you have headphones?" },
       { role: "assistant", content },
       {
         role: "user",
@@ -119,11 +119,11 @@ describe("Claude (Anthropic SDK)", () => {
         to: { model: "claude-opus-5" },
         trigger: { type: "refusal", category: null },
       },
-      { type: "text", text: "در خدمتم." },
-      { type: "tool_use", id: "toolu_new", name: "search_products", input: { query: "هدفون" } },
+      { type: "text", text: "Happy to help." },
+      { type: "tool_use", id: "toolu_new", name: "search_products", input: { query: "headphones" } },
     ];
     const { model } = claude(() => claudeMessage(content, "tool_use", "claude-opus-5"));
-    const reply = await model.reply(request([{ role: "user", text: "هدفون" }]));
+    const reply = await model.reply(request([{ role: "user", text: "headphones" }]));
     expect(reply.toolCalls.map((c) => c.id)).toEqual(["toolu_new"]);
     expect(reply.model).toBe("claude-opus-5");
     expect((reply.native?.data as Array<{ type: string }> | undefined)?.map((b) => b.type)).toEqual([
@@ -192,17 +192,17 @@ describe("OpenAI-compatible endpoint", () => {
             {
               id: "call_1",
               type: "function",
-              function: { name: "search_products", arguments: '{"query":"هدفون"}' },
+              function: { name: "search_products", arguments: '{"query":"headphones"}' },
             },
           ],
         },
         "tool_calls",
       ),
     );
-    const reply = await model.reply(request([{ role: "user", text: "هدفون دارید؟" }]));
+    const reply = await model.reply(request([{ role: "user", text: "Do you have headphones?" }]));
     expect(reply).toMatchObject({
       stop: "tool_use",
-      toolCalls: [{ id: "call_1", name: "search_products", input: { query: "هدفون" } }],
+      toolCalls: [{ id: "call_1", name: "search_products", input: { query: "headphones" } }],
     });
     const sent = requests[0] as RecordedRequest;
     expect(sent.url).toBe("http://gateway.test/v1/chat/completions");
@@ -211,7 +211,7 @@ describe("OpenAI-compatible endpoint", () => {
       tool_choice: "auto",
       messages: [
         { role: "system", content: "You are a shop assistant." },
-        { role: "user", content: "هدفون دارید؟" },
+        { role: "user", content: "Do you have headphones?" },
       ],
       tools: [{ type: "function", function: { name: "search_products" } }],
     });
@@ -219,14 +219,14 @@ describe("OpenAI-compatible endpoint", () => {
   });
 
   it("replays tool turns in OpenAI's shape", async () => {
-    const { model, requests } = compatible(() => completion({ content: "H7 داریم" }, "stop"));
+    const { model, requests } = compatible(() => completion({ content: "We have the H7" }, "stop"));
     await model.reply(
       request([
-        { role: "user", text: "هدفون؟" },
+        { role: "user", text: "Headphones?" },
         {
           role: "assistant",
           text: "",
-          toolCalls: [{ id: "call_1", name: "search_products", input: { query: "هدفون" } }],
+          toolCalls: [{ id: "call_1", name: "search_products", input: { query: "headphones" } }],
         },
         {
           role: "tool",
@@ -242,7 +242,7 @@ describe("OpenAI-compatible endpoint", () => {
           {
             id: "call_1",
             type: "function",
-            function: { name: "search_products", arguments: '{"query":"هدفون"}' },
+            function: { name: "search_products", arguments: '{"query":"headphones"}' },
           },
         ],
       },

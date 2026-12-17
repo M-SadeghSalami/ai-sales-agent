@@ -6,6 +6,7 @@ import {
   formatNumber,
   formatPercent,
   LEAD_LABELS,
+  plural,
   TOOL_LABELS,
   timeAgo,
 } from "../format.js";
@@ -21,7 +22,7 @@ export function Overview() {
     ]);
     return { stats, conversations, events };
   }, "overview");
-  if (!data) return <div className="loading">در حال بارگذاری…</div>;
+  if (!data) return <div className="loading">Loading…</div>;
   const { stats, conversations, events } = data;
   const toolEntries = Object.entries(stats.toolCalls).sort((a, b) => b[1] - a[1]);
   const maxTool = Math.max(1, ...toolEntries.map(([, n]) => n));
@@ -31,39 +32,39 @@ export function Overview() {
     <div className="page">
       <header className="page-head">
         <div>
-          <h1>نمای کلی</h1>
-          <p>کارِ ایجنت در همه‌ی کانال‌ها: وب‌سایت، تلگرام و بله.</p>
+          <h1>Overview</h1>
+          <p>The agent's work across every channel: website, Telegram and Bale.</p>
         </div>
       </header>
 
       <section className="kpis">
         <div className="kpi">
-          <span className="kpi-label">گفت‌وگوها</span>
+          <span className="kpi-label">Conversations</span>
           <strong>{formatNumber(stats.conversations)}</strong>
-          <span className="kpi-note">{formatNumber(stats.openConversations)} باز</span>
+          <span className="kpi-note">{formatNumber(stats.openConversations)} open</span>
         </div>
         <div className="kpi">
-          <span className="kpi-label">پاسخ کامل بدون همکار</span>
+          <span className="kpi-label">Handled without a teammate</span>
           <strong>{formatPercent(stats.automationRate)}</strong>
-          <span className="kpi-note">{formatNumber(stats.agentReplies)} پاسخ ایجنت</span>
+          <span className="kpi-note">{plural(stats.agentReplies, "agent reply", "agent replies")}</span>
         </div>
         <div className={`kpi${stats.waitingForHuman > 0 ? " attention" : ""}`}>
-          <span className="kpi-label">منتظر همکار</span>
+          <span className="kpi-label">Waiting for a teammate</span>
           <strong>{formatNumber(stats.waitingForHuman)}</strong>
-          <span className="kpi-note">{formatNumber(stats.humanReplies)} پاسخ همکاران</span>
+          <span className="kpi-note">{plural(stats.humanReplies, "teammate reply", "teammate replies")}</span>
         </div>
         <div className="kpi">
-          <span className="kpi-label">سرنخ‌های فروش</span>
+          <span className="kpi-label">Sales leads</span>
           <strong>{formatNumber(stats.leads)}</strong>
-          <span className="kpi-note">{formatNumber(stats.leadsByStatus.new)} جدید</span>
+          <span className="kpi-note">{formatNumber(stats.leadsByStatus.new)} new</span>
         </div>
       </section>
 
       <div className="grid-2">
         <section className="card">
-          <h2>ابزارهایی که ایجنت به کار برد</h2>
+          <h2>Tools the agent used</h2>
           {toolEntries.length === 0 ? (
-            <Empty>هنوز ابزاری استفاده نشده است.</Empty>
+            <Empty>No tools used yet.</Empty>
           ) : (
             <ul className="bars">
               {toolEntries.map(([name, n]) => (
@@ -79,13 +80,13 @@ export function Overview() {
           )}
           {stats.failedToolCalls > 0 && (
             <p className="muted small">
-              {formatNumber(stats.failedToolCalls)} فراخوانی با خطا برگشت و ایجنت آن را اصلاح کرد.
+              {plural(stats.failedToolCalls, "call")} returned an error, and the agent corrected its input.
             </p>
           )}
         </section>
 
         <section className="card">
-          <h2>قیف فروش</h2>
+          <h2>Sales funnel</h2>
           <ul className="bars funnel">
             {LEAD_STATUSES.map((s) => (
               <li key={s}>
@@ -107,16 +108,16 @@ export function Overview() {
 
       <div className="grid-2">
         <section className="card">
-          <h2>آخرین گفت‌وگوها</h2>
+          <h2>Latest conversations</h2>
           {conversations.length === 0 ? (
-            <Empty>هنوز گفت‌وگویی نیست. از صفحه‌ی «آزمایش ایجنت» شروع کنید.</Empty>
+            <Empty>No conversations yet. Start one in the Agent playground.</Empty>
           ) : (
             <ul className="rows">
               {conversations.slice(0, 6).map((c) => (
                 <li key={c.id}>
                   <a href={`#/conversations/${c.id}`} className="row-link">
                     <span className="row-main">
-                      <bdi className="row-title">{c.customerName ?? "مشتری بی‌نام"}</bdi>
+                      <bdi className="row-title">{c.customerName ?? "Unnamed customer"}</bdi>
                       <span className="row-sub">{c.lastMessage}</span>
                     </span>
                     <span className="row-side">
@@ -131,16 +132,16 @@ export function Overview() {
         </section>
 
         <section className="card">
-          <h2>رویدادها و وبهوک‌ها</h2>
-          <p className="muted small">هر رویداد با امضای HMAC برای n8n یا CRM فرستاده می‌شود.</p>
+          <h2>Events and webhooks</h2>
+          <p className="muted small">Every event goes to n8n or your CRM with an HMAC signature.</p>
           {events.length === 0 ? (
-            <Empty>رویدادی ثبت نشده است.</Empty>
+            <Empty>No events yet.</Empty>
           ) : (
             <ul className="rows events">
               {events.slice(0, 7).map((r) => (
                 <li key={r.event.id}>
                   <span className="event-type">{EVENT_LABELS[r.event.type] ?? r.event.type}</span>
-                  <code dir="ltr">{r.event.type}</code>
+                  <code>{r.event.type}</code>
                   <span className={`delivery delivery-${r.delivery}`}>{DELIVERY_LABELS[r.delivery]}</span>
                   <time>{timeAgo(r.event.createdAt)}</time>
                 </li>

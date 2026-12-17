@@ -18,10 +18,10 @@ import { Playground } from "./pages/Playground.js";
 import { savedTheme, saveTheme, systemTheme, type Theme } from "./theme.js";
 
 const NAV = [
-  { path: "", label: "نمای کلی", icon: <OverviewIcon /> },
-  { path: "conversations", label: "گفت‌وگوها", icon: <ChatIcon /> },
-  { path: "leads", label: "سرنخ‌های فروش", icon: <FunnelIcon /> },
-  { path: "playground", label: "آزمایش ایجنت", icon: <SparkIcon /> },
+  { path: "", label: "Overview", icon: <OverviewIcon /> },
+  { path: "conversations", label: "Conversations", icon: <ChatIcon /> },
+  { path: "leads", label: "Sales leads", icon: <FunnelIcon /> },
+  { path: "playground", label: "Agent playground", icon: <SparkIcon /> },
 ];
 
 const REPO = "https://github.com/M-SadeghSalami/ai-sales-agent";
@@ -60,8 +60,8 @@ export function App({ api }: { api: Api }) {
           <div className="brand">
             <span className="logo">AI</span>
             <div>
-              <strong>ایجنت فروش</strong>
-              <span>پنل CRM و پشتیبانی</span>
+              <strong>AI Sales Agent</strong>
+              <span>CRM &amp; support desk</span>
             </div>
           </div>
           <nav>
@@ -75,20 +75,20 @@ export function App({ api }: { api: Api }) {
           <div className="sidebar-foot">
             {health && (
               <div className="model">
-                <span className="muted small">مدل زبانی</span>
-                <bdi>{health.model}</bdi>
+                <span className="muted small">Language model</span>
+                <strong>{health.model}</strong>
                 <span className="channels">
-                  وب‌سایت{health.channels.telegram ? " · تلگرام" : ""}
-                  {health.channels.bale ? " · بله" : ""}
+                  Website{health.channels.telegram ? " · Telegram" : ""}
+                  {health.channels.bale ? " · Bale" : ""}
                 </span>
               </div>
             )}
             <button type="button" className="theme-toggle" onClick={toggleTheme}>
               {theme === "dark" ? <SunIcon /> : <MoonIcon />}
-              {theme === "dark" ? "حالت روشن" : "حالت تیره"}
+              {theme === "dark" ? "Light mode" : "Dark mode"}
             </button>
             <a className="repo" href={REPO} target="_blank" rel="noreferrer">
-              <GithubIcon /> کد پروژه در GitHub
+              <GithubIcon /> Source code on GitHub
             </a>
           </div>
         </aside>
@@ -97,11 +97,12 @@ export function App({ api }: { api: Api }) {
           {api.demo && (
             <div className="demo-banner">
               <span>
-                <strong>نسخه‌ی نمایشی:</strong> همه‌چیز داخل مرورگر شما اجرا می‌شود، با ایجنت قاعده‌محور (بدون مدل
-                زبانی) و داده‌ی ساختگی. نسخه‌ی کامل با Claude یا هر مدل سازگار با OpenAI روی سرور اجرا می‌شود.
+                <strong>Demo:</strong> everything runs in your browser, with the rule-based agent (no language
+                model) and sample data. The full version runs on a server with Claude or any OpenAI-compatible
+                model.
               </span>
               <button type="button" className="btn ghost small" onClick={resetDemo}>
-                <ResetIcon /> از نو
+                <ResetIcon /> Reset
               </button>
             </div>
           )}
@@ -133,13 +134,13 @@ function KeyDialog({ onDone }: { onDone: () => void }) {
           onDone();
         }}
       >
-        <h2>کلید دسترسی پنل</h2>
+        <h2>Dashboard key</h2>
         <p className="muted">
-          این سرور با API_KEY محافظت می‌شود. کلید را وارد کنید؛ در همین مرورگر ذخیره می‌شود.
+          This server is protected with API_KEY. Enter the key; it is saved in this browser.
         </p>
-        <input value={key} onChange={(e) => setKey(e.target.value)} dir="ltr" placeholder="API_KEY" />
+        <input value={key} onChange={(e) => setKey(e.target.value)} placeholder="API_KEY" />
         <button type="submit" className="btn primary" disabled={!key.trim()}>
-          ورود
+          Sign in
         </button>
       </form>
     </div>

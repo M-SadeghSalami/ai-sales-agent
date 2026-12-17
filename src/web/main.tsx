@@ -1,4 +1,4 @@
-import "@fontsource-variable/vazirmatn";
+import "@fontsource-variable/inter";
 import "./styles.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

@@ -1,14 +1,14 @@
-import { normalizeFa, tokens } from "./text.js";
+import { normalize, stem, tokens } from "./text.js";
 
 // The agent reads products and orders through this interface. SampleCatalog below is a small,
 // fictional shop for demos and tests; a real deployment would implement Catalog on top of the
-// shop's own API (WooCommerce, a custom backend, a spreadsheet...).
+// shop's own API (Shopify, WooCommerce, a custom backend, a spreadsheet...).
 
 export interface Product {
   id: string;
   name: string;
   category: string;
-  price: number; // Toman
+  price: number; // US dollars
   stock: number;
   warrantyMonths: number;
   description: string;
@@ -17,11 +17,11 @@ export interface Product {
 
 export type OrderStatus = "processing" | "shipped" | "delivered" | "cancelled";
 
-export const ORDER_STATUS_FA: Record<OrderStatus, string> = {
-  processing: "در حال آماده‌سازی",
-  shipped: "تحویل پست شده",
-  delivered: "تحویل داده شده",
-  cancelled: "لغو شده",
+export const ORDER_STATUS_TEXT: Record<OrderStatus, string> = {
+  processing: "Being prepared",
+  shipped: "Shipped",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
 };
 
 export interface Order {
@@ -47,89 +47,35 @@ export interface Catalog {
   findOrder(code: string): Promise<Order | null>;
 }
 
-// Words that say nothing about which product is wanted.
+// Words that say nothing about which product is wanted. Contractions are split before this
+// check, so "i'm" arrives as "i" and "m".
 const STOPWORDS = new Set(
-  [
-    "سلام",
-    "درود",
-    "دارید",
-    "دارین",
-    "داری",
-    "دارد",
-    "موجود",
-    "هست",
-    "است",
-    "میخوام",
-    "میخواهم",
-    "می",
-    "خواهم",
-    "خوام",
-    "یه",
-    "یک",
-    "با",
-    "از",
-    "به",
-    "برای",
-    "که",
-    "و",
-    "یا",
-    "را",
-    "رو",
-    "چی",
-    "چه",
-    "چند",
-    "چنده",
-    "قیمت",
-    "زیر",
-    "تا",
-    "حدود",
-    "حداکثر",
-    "کمتر",
-    "تومان",
-    "تومن",
-    "میلیون",
-    "هزار",
-    "لطفا",
-    "ممنون",
-    "کدوم",
-    "کدام",
-    "بهترین",
-    "خوب",
-    "ارزان",
-    "ارزون",
-    "هم",
-    "این",
-    "اون",
-    "آن",
-    "ان",
-    "من",
-    "شما",
-    "ها",
-    "های",
-    "ی",
-    "نیاز",
-    "دنبال",
-    "میگردم",
-    "خرید",
-  ].map((w) => normalizeFa(w)),
+  `a an the i m d s t ll re ve me my we our us you your it its is are am was were be been do does
+  did don doesn have has had got get any some anything something there here this that these those
+  one ones for of to in on at by with from and or but not no please pls thanks thank hi hello hey
+  looking look need want wanted wanna would like could can will should may might buy buying show
+  find sell sells selling stock available price prices cost costs how much many what which who
+  where when best good great nice cheap cheaper cheapest affordable under below less than max
+  maximum budget around about up within dollar dollars usd bucks k thousand also just really very
+  so too new recommend suggest option options else other`.split(/\s+/),
 );
 
 function queryWords(text: string): string[] {
-  // A word typed with a half-space is one word here (بی‌سیم → بیسیم); product words are indexed in both forms.
   return [
     ...new Set(
-      normalizeFa(text, { joinZwnj: true })
+      normalize(text)
         .split(/[^\p{L}\p{N}]+/u)
-        .filter((w) => w && !STOPWORDS.has(w) && !/^\d+$/.test(w)),
+        .filter((w) => w && !STOPWORDS.has(w) && !/^\d+$/.test(w))
+        .map(stem),
     ),
   ];
 }
 
 function matches(word: string, productWords: Set<string>): boolean {
   if (productWords.has(word)) return true;
-  // Persian suffixes: "هدفونی", "هدفونهای" still mean "هدفون".
+  // A longer form of a product word still counts: "speakerphone" → "speaker".
   for (const w of productWords) {
-    if (w.length >= 3 && word.length > w.length && word.startsWith(w)) return true;
+    if (w.length >= 4 && word.length > w.length && word.startsWith(w)) return true;
   }
   return false;
 }
@@ -138,7 +84,7 @@ function matches(word: string, productWords: Set<string>): boolean {
 function rate(product: Product, words: string[]): { score: number; matched: number } {
   const strong = new Set(tokens([product.name, product.category, ...product.keywords].join(" ")));
   const weak = new Set(tokens(product.description));
-  const category = normalizeFa(product.category, { joinZwnj: true });
+  const category = tokens(product.category).join(" ");
   let score = 0;
   let matched = 0;
   for (const word of words) {
@@ -169,8 +115,8 @@ export class SampleCatalog implements Catalog {
     const rated = affordable
       .map((product) => ({ product, ...rate(product, words) }))
       .filter((r) => r.score > 0);
-    // Keep only products that match as many of the words as the best one does, so "هدفون بی‌سیم"
-    // does not list a wired headset just because it is a هدفون too.
+    // Keep only products that match as many of the words as the best one does, so "wireless
+    // headphones" does not list a wired headset just because it is a headphone too.
     const most = Math.max(0, ...rated.map((r) => r.matched));
     return rated
       .filter((r) => r.matched === most)
@@ -193,145 +139,147 @@ export class SampleCatalog implements Catalog {
   }
 }
 
-// Fictional products and orders for the sample shop.
+// Fictional products and orders for the sample shop. The phone numbers are in the 555-01XX
+// range, which is reserved for fiction.
 export const SAMPLE_PRODUCTS: Product[] = [
   {
     id: "p-h7",
-    name: "هدفون بی‌سیم نویزگیر H7",
-    category: "هدفون",
-    price: 3_850_000,
+    name: "H7 Wireless Noise-Cancelling Headphones",
+    category: "Headphones",
+    price: 149,
     stock: 12,
     warrantyMonths: 18,
-    description: "هدفون رو‌گوشی بلوتوث ۵٫۳ با حذف نویز فعال و ۳۰ ساعت شارژدهی",
-    keywords: ["بلوتوث", "نویزگیر", "headphone", "wireless", "anc"],
+    description:
+      "Over-ear Bluetooth 5.3 headphones with active noise cancellation and 30 hours of battery life",
+    keywords: ["bluetooth", "noise canceling", "anc", "over-ear", "wireless"],
   },
   {
     id: "p-s2",
-    name: "هندزفری بلوتوثی ورزشی S2",
-    category: "هندزفری",
-    price: 1_690_000,
+    name: "S2 Wireless Sport Earbuds",
+    category: "Earbuds",
+    price: 59,
     stock: 30,
     warrantyMonths: 18,
-    description: "هدفون داخل‌گوشی ضدعرق با کیس شارژ و ۲۴ ساعت شارژدهی",
-    keywords: ["هدفون", "ایرباد", "بی‌سیم", "بلوتوث", "ورزشی", "earbuds", "wireless"],
+    description: "Sweat-resistant in-ear earbuds with a charging case and 24 hours of battery life",
+    keywords: ["headphones", "earphones", "in-ear", "bluetooth", "sport", "wireless"],
   },
   {
     id: "p-g5",
-    name: "هدفون گیمینگ سیم‌دار G5",
-    category: "هدفون",
-    price: 2_350_000,
+    name: "G5 Wired Gaming Headset",
+    category: "Headphones",
+    price: 79,
     stock: 0,
     warrantyMonths: 18,
-    description: "هدفون گیمینگ با میکروفون جداشدنی، اتصال ۳٫۵ میلی‌متری و USB",
-    keywords: ["گیمینگ", "بازی", "میکروفون", "gaming", "headset"],
+    description: "Gaming headset with a detachable microphone, a 3.5 mm jack and USB",
+    keywords: ["gaming", "microphone", "headset", "wired"],
   },
   {
     id: "p-p20",
-    name: "پاوربانک ۲۰۰۰۰ میلی‌آمپر P20",
-    category: "پاوربانک",
-    price: 2_190_000,
+    name: "P20 20,000 mAh Power Bank",
+    category: "Power banks",
+    price: 45,
     stock: 25,
     warrantyMonths: 12,
-    description: "فست‌شارژ ۲۲٫۵ وات با دو خروجی USB-A و یک USB-C",
-    keywords: ["شارژر همراه", "باتری", "powerbank"],
+    description: "22.5 W fast charging with two USB-A ports and one USB-C port",
+    keywords: ["portable charger", "battery", "powerbank"],
   },
   {
     id: "p-c65",
-    name: "شارژر دیواری فست‌شارژ ۶۵ وات C65",
-    category: "شارژر",
-    price: 1_250_000,
+    name: "C65 65 W Fast Wall Charger",
+    category: "Chargers",
+    price: 39,
     stock: 40,
     warrantyMonths: 12,
-    description: "شارژر GaN با دو درگاه USB-C و یک USB-A، مناسب گوشی و لپ‌تاپ",
-    keywords: ["آداپتور", "تایپ‌سی", "type-c", "charger"],
+    description: "GaN charger with two USB-C ports and one USB-A port, for phones and laptops",
+    keywords: ["adapter", "USB-C", "GaN", "laptop charger"],
   },
   {
     id: "p-cb1",
-    name: "کابل USB-C به USB-C یک متری",
-    category: "کابل",
-    price: 290_000,
+    name: "USB-C to USB-C Cable, 1 m",
+    category: "Cables",
+    price: 12,
     stock: 100,
     warrantyMonths: 6,
-    description: "کابل بافته‌شده با پشتیبانی از شارژ ۶۰ وات",
-    keywords: ["کابل شارژ", "تایپ‌سی", "type-c", "usb-c", "cable"],
+    description: "Braided cable that supports 60 W charging",
+    keywords: ["charging cable", "type-c", "usb-c", "cord"],
   },
   {
     id: "p-w3",
-    name: "ساعت هوشمند W3",
-    category: "ساعت هوشمند",
-    price: 5_900_000,
+    name: "W3 Smartwatch",
+    category: "Smartwatches",
+    price: 199,
     stock: 8,
     warrantyMonths: 18,
-    description: "صفحه‌ی آمولد ۱٫۴۳ اینچ، ضربان‌سنج، ردیاب خواب و ۱۰ روز شارژدهی",
-    keywords: ["ساعت", "اسمارت‌واچ", "smartwatch", "watch"],
+    description: "1.43-inch AMOLED display, heart-rate monitor, sleep tracking and 10 days of battery life",
+    keywords: ["watch", "smart watch", "fitness tracker"],
   },
   {
     id: "p-b10",
-    name: "اسپیکر بلوتوثی قابل حمل B10",
-    category: "اسپیکر",
-    price: 3_150_000,
+    name: "B10 Portable Bluetooth Speaker",
+    category: "Speakers",
+    price: 69,
     stock: 15,
     warrantyMonths: 18,
-    description: "اسپیکر ضدآب IPX7 با ۱۲ ساعت پخش",
-    keywords: ["بلندگو", "بلوتوث", "speaker"],
+    description: "IPX7 waterproof speaker with 12 hours of playback",
+    keywords: ["speaker", "bluetooth", "waterproof", "wireless"],
   },
   {
     id: "p-m3",
-    name: "ماوس بی‌سیم M3",
-    category: "ماوس",
-    price: 790_000,
+    name: "M3 Wireless Mouse",
+    category: "Mice",
+    price: 25,
     stock: 50,
     warrantyMonths: 12,
-    description: "ماوس بی‌صدا با دانگل USB و بلوتوث",
-    keywords: ["موس", "mouse", "wireless"],
+    description: "Silent mouse with a USB receiver and Bluetooth",
+    keywords: ["mouse", "wireless"],
   },
   {
     id: "p-k8",
-    name: "کیبورد مکانیکی K8",
-    category: "کیبورد",
-    price: 3_900_000,
+    name: "K8 Mechanical Keyboard",
+    category: "Keyboards",
+    price: 89,
     stock: 6,
     warrantyMonths: 18,
-    description: "۸۷ کلید با سوییچ قهوه‌ای و نور پس‌زمینه",
-    keywords: ["صفحه‌کلید", "گیمینگ", "keyboard"],
+    description: "87 keys with brown switches and backlighting",
+    keywords: ["keyboard", "gaming", "tenkeyless"],
   },
 ];
 
 export const SAMPLE_ORDERS: Order[] = [
   {
     code: "AS-10234",
-    phone: "09351234567",
+    phone: "+1 202-555-0143",
     status: "shipped",
     items: [
       { productId: "p-p20", quantity: 1 },
       { productId: "p-cb1", quantity: 2 },
     ],
-    placedAt: "2026-12-12T09:30:00+03:30",
-    carrier: "پست پیشتاز",
+    placedAt: "2026-12-12T09:30:00-05:00",
+    carrier: "Express Post",
     trackingCode: "TRK-58213",
-    estimatedDelivery: "2026-12-19T12:00:00+03:30",
+    estimatedDelivery: "2026-12-19T12:00:00-05:00",
   },
   {
     code: "AS-10235",
-    phone: "09121234567",
+    phone: "+1 202-555-0162",
     status: "processing",
     items: [{ productId: "p-w3", quantity: 1 }],
-    placedAt: "2026-12-16T18:10:00+03:30",
-    estimatedDelivery: "2026-12-21T12:00:00+03:30",
+    placedAt: "2026-12-16T18:10:00-05:00",
+    estimatedDelivery: "2026-12-21T12:00:00-05:00",
   },
   {
     code: "AS-10236",
-    phone: "09121234567",
+    phone: "+1 202-555-0162",
     status: "delivered",
     items: [{ productId: "p-m3", quantity: 1 }],
-    placedAt: "2026-12-02T11:00:00+03:30",
-    carrier: "پیک فروشگاه",
+    placedAt: "2026-12-02T11:00:00-05:00",
+    carrier: "Shop courier",
   },
   {
     code: "AS-10237",
-    phone: "09191234567",
+    phone: "+1 202-555-0199",
     status: "cancelled",
     items: [{ productId: "p-k8", quantity: 1 }],
-    placedAt: "2026-12-09T15:45:00+03:30",
+    placedAt: "2026-12-09T15:45:00-05:00",
   },
 ];

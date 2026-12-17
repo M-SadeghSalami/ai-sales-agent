@@ -57,7 +57,7 @@ export function setup(
 export const web = (text: string, externalId = "session-0001") => ({
   channel: "web" as const,
   externalId,
-  customerName: "مشتری آزمایشی",
+  customerName: "Test Customer",
   text,
 });
 

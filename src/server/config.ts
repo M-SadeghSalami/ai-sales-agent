@@ -9,7 +9,7 @@ const schema = z.object({
   HOST: z.string().default("0.0.0.0"),
   DB_PATH: z.string().default("data/agent.db"),
   API_KEY: z.string().optional(),
-  SHOP_NAME: z.string().default("فروشگاه نمونه"),
+  SHOP_NAME: z.string().default("Sample Shop"),
   TRUST_PROXY: flag.default(false),
   CHAT_RATE_LIMIT: z.coerce.number().int().positive().default(20),
 

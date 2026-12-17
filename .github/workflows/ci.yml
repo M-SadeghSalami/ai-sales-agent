@@ -56,14 +56,14 @@ jobs:
                                                headers={"content-type": "application/json"})
               return json.load(urllib.request.urlopen(request))
 
-          reply = chat("هدفون بی‌سیم زیر ۴ میلیون دارید؟")
+          reply = chat("Do you have wireless headphones under $150?")
           print(reply["reply"])
           assert reply["toolsUsed"] == ["search_products"], reply
-          assert "H7" in reply["reply"] and "تومان" in reply["reply"], reply
-          reply = chat("سفارش AS-10234 کجاست؟ شماره‌ام ۰۹۳۵۱۲۳۴۵۶۷ است")
+          assert "H7 Wireless Noise-Cancelling Headphones: $149" in reply["reply"], reply
+          reply = chat("Where is order AS-10234? My number is (202) 555-0143")
           print(reply["reply"])
           assert reply["toolsUsed"] == ["get_order_status"], reply
-          assert "TRK-58213" in reply["reply"], reply
+          assert "has shipped" in reply["reply"] and "TRK-58213" in reply["reply"], reply
           EOF
           for i in $(seq 1 30); do
             [ "$(docker inspect -f '{{.State.Health.Status}}' agent)" = healthy ] && break; sleep 2
@@ -144,8 +144,8 @@ jobs:
                                                headers={"content-type": "application/json"})
               return json.load(urllib.request.urlopen(request))
 
-          for text in ["هدفون بی‌سیم زیر ۴ میلیون دارید؟",
-                       "می‌خوام H7 رو بخرم. اسمم سارا رضایی است، شماره‌ام ۰۹۱۲۱۲۳۴۵۶۷"]:
+          for text in ["Do you have wireless headphones under $150?",
+                       "I'd like to buy the H7. I'm Sarah Miller, my number is (202) 555-0187."]:
               print(call("/api/chat", {"sessionId": "ci-n8n-0001", "text": text})["reply"])
 
           for _ in range(60):
@@ -170,7 +170,7 @@ jobs:
           message = json.loads(calls[0]["body"])
           print(message["text"])
           assert str(message["chat_id"]) == "1"
-          for part in ["سرنخ فروش تازه", "سارا رضایی", "09121234567", "H7"]:
+          for part in ["New sales lead", "Sarah Miller", "+1 202-555-0187", "H7"]:
               assert part in message["text"], part
           EOF
       - if: failure()

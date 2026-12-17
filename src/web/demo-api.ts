@@ -22,7 +22,7 @@ export async function createDemoApi(): Promise<Api> {
       catalog: new SampleCatalog(),
       model: new RulesModel(),
       events,
-      shopName: "فروشگاه نمونه",
+      shopName: "Sample Shop",
     });
   }
 
@@ -51,7 +51,7 @@ export async function createDemoApi(): Promise<Api> {
     conversations: (status) => store.listConversations(status ? { status } : {}),
     conversation: async (id) => {
       const conversation = await store.getConversation(id);
-      if (!conversation) throw new Error("گفت‌وگو پیدا نشد");
+      if (!conversation) throw new Error("Conversation not found");
       return {
         conversation,
         customer: await store.getCustomer(conversation.customerId),
@@ -61,16 +61,21 @@ export async function createDemoApi(): Promise<Api> {
     },
     reply: async (id, text) => {
       const conversation = await store.getConversation(id);
-      if (!conversation) throw new Error("گفت‌وگو پیدا نشد");
-      if (conversation.status !== "human") await store.setConversationStatus(id, "human", "پاسخ‌گویی همکار");
+      if (!conversation) throw new Error("Conversation not found");
+      if (conversation.status !== "human")
+        await store.setConversationStatus(id, "human", "A teammate is replying");
       await store.addMessage({ conversationId: id, role: "human", text });
       await agent.recordHumanReply(id, text);
       return conversation.channel === "web"
         ? { delivered: true, deliveryError: null }
-        : { delivered: false, deliveryError: "در نسخه‌ی نمایشی پیامی به تلگرام یا بله فرستاده نمی‌شود." };
+        : { delivered: false, deliveryError: "The demo doesn't send messages to Telegram or Bale." };
     },
     setStatus: async (id, status) => {
-      await store.setConversationStatus(id, status, status === "human" ? "تحویل دستی به همکار" : null);
+      await store.setConversationStatus(
+        id,
+        status,
+        status === "human" ? "Handed over from the dashboard" : null,
+      );
     },
     leads: () => store.listLeads(),
     updateLead: async (id, patch) => {

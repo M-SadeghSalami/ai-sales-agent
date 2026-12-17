@@ -16,6 +16,6 @@ await seedDemoChats(agent);
 await events.flush();
 const stats = await store.stats();
 console.log(
-  `${stats.conversations} conversations, ${stats.leads} leads, ${stats.waitingForHuman} waiting for a colleague`,
+  `${stats.conversations} conversations, ${stats.leads} leads, ${stats.waitingForHuman} waiting for a teammate`,
 );
 store.close();

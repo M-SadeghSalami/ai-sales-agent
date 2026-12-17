@@ -16,15 +16,17 @@ export function Leads() {
     <div className="page">
       <header className="page-head">
         <div>
-          <h1>سرنخ‌های فروش</h1>
+          <h1>Sales leads</h1>
           <p>
-            ایجنت وقتی مشتری قصد خرید دارد، نام و شماره را می‌گیرد و این‌جا ثبت می‌کند. هر تغییر وضعیت به وبهوک
-            (n8n یا CRM) هم می‌رود.
+            When a customer wants to buy, the agent takes their name and phone number and records the lead
+            here. Every status change also goes to the webhook (n8n or your CRM).
           </p>
         </div>
       </header>
       {data && data.length === 0 && (
-        <Empty>هنوز سرنخی ثبت نشده است. در «آزمایش ایجنت» بنویسید «می‌خواهم بخرم» و نام و شماره بدهید.</Empty>
+        <Empty>
+          No leads yet. In the Agent playground, write "I'd like to buy the H7" and give a name and number.
+        </Empty>
       )}
       <div className="board">
         {LEAD_STATUSES.map((status) => {
@@ -41,19 +43,25 @@ export function Leads() {
                     <bdi className="lead-name">{lead.name}</bdi>
                     <ChannelBadge channel={lead.channel} />
                   </div>
-                  <p className="lead-interest">{lead.interest}</p>
-                  {lead.notes && <p className="lead-notes">{lead.notes}</p>}
-                  <div className="lead-phone" dir="ltr">
-                    {lead.phone}
-                  </div>
+                  <p className="lead-interest" dir="auto">
+                    {lead.interest}
+                  </p>
+                  {lead.notes && (
+                    <p className="lead-notes" dir="auto">
+                      {lead.notes}
+                    </p>
+                  )}
+                  <div className="lead-phone">{lead.phone}</div>
                   <div className="lead-foot">
                     <time>{timeAgo(lead.createdAt)}</time>
-                    {lead.conversationId && <a href={`#/conversations/${lead.conversationId}`}>گفت‌وگو</a>}
+                    {lead.conversationId && (
+                      <a href={`#/conversations/${lead.conversationId}`}>Conversation</a>
+                    )}
                   </div>
                   <select
                     value={lead.status}
                     onChange={(e) => move(lead.id, e.target.value as LeadStatus)}
-                    aria-label="تغییر وضعیت"
+                    aria-label="Change status"
                   >
                     {LEAD_STATUSES.map((s) => (
                       <option key={s} value={s}>

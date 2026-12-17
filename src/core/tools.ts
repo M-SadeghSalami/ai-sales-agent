@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { type Catalog, ORDER_STATUS_FA } from "./catalog.js";
+import { type Catalog, ORDER_STATUS_TEXT } from "./catalog.js";
 import type { EventSink } from "./events.js";
 import type { ToolSpec } from "./llm.js";
 import type { Store } from "./store.js";
-import { formatDate, formatToman, normalizeOrderCode, normalizePhone, toEnglishDigits } from "./text.js";
+import { formatDate, formatUsd, normalizeOrderCode, normalizePhone, samePhone } from "./text.js";
 import type { Conversation, Customer } from "./types.js";
 
 /** Answers policy questions (returns, warranty, shipping) from the shop's documents. */
@@ -43,11 +43,14 @@ function defineTool<S extends z.ZodType>(
   };
 }
 
-// Models behind some OpenAI-compatible gateways send numbers as strings ("۳٬۰۰۰٬۰۰۰") or null.
-const toman = z.preprocess(
-  (v) => (typeof v === "string" ? Number(toEnglishDigits(v).replace(/[,٬\s]/g, "")) : v),
-  z.number().int().positive(),
+// Models behind some OpenAI-compatible gateways send numbers as strings ("$1,299") or null.
+const dollars = z.preprocess(
+  (v) => (typeof v === "string" ? Number(v.replace(/[$,\s]/g, "")) : v),
+  z.number().positive(),
 );
+
+const PHONE_HINT =
+  "phone must be a phone number like (202) 555-0143, or +44 20 7946 0958 outside North America";
 
 export const searchProducts = defineTool(
   {
@@ -59,18 +62,19 @@ export const searchProducts = defineTool(
       properties: {
         query: {
           type: "string",
-          description: "What the customer wants, in their words, e.g. 'هدفون بی‌سیم نویزگیر'.",
+          description:
+            "What the customer wants, in their words, e.g. 'wireless noise-cancelling headphones'.",
         },
         max_price: {
           type: "integer",
-          description: "Budget ceiling in Toman, only when the customer gave one (e.g. 4000000).",
+          description: "Budget ceiling in US dollars, only when the customer gave one (e.g. 150).",
         },
       },
       required: ["query"],
       additionalProperties: false,
     },
   },
-  z.object({ query: z.string().trim().min(1).max(200), max_price: toman.nullish() }),
+  z.object({ query: z.string().trim().min(1).max(200), max_price: dollars.nullish() }),
   async ({ query, max_price }, ctx) => {
     const products = await ctx.catalog.searchProducts({ text: query, maxPrice: max_price ?? undefined });
     return {
@@ -78,8 +82,8 @@ export const searchProducts = defineTool(
       products: products.map((p) => ({
         id: p.id,
         name: p.name,
-        price_toman: p.price,
-        price_text: formatToman(p.price),
+        price_usd: p.price,
+        price_text: formatUsd(p.price),
         in_stock: p.stock > 0,
         stock: p.stock,
         warranty_months: p.warrantyMonths,
@@ -93,12 +97,12 @@ export const getOrderStatus = defineTool(
   {
     name: "get_order_status",
     description:
-      "Look up an order. Needs both the order code (like AS-10234) and the mobile number the order was placed with; for privacy, nothing is returned unless both match.",
+      "Look up an order. Needs both the order code (like AS-10234) and the phone number the order was placed with; for privacy, nothing is returned unless both match.",
     parameters: {
       type: "object",
       properties: {
         order_code: { type: "string", description: "Order code, e.g. AS-10234." },
-        phone: { type: "string", description: "Mobile number on the order, e.g. 09121234567." },
+        phone: { type: "string", description: "Phone number on the order, e.g. (202) 555-0143." },
       },
       required: ["order_code", "phone"],
       additionalProperties: false,
@@ -107,14 +111,14 @@ export const getOrderStatus = defineTool(
   z.object({ order_code: z.string().trim().min(3).max(30), phone: z.string().trim().min(10).max(20) }),
   async ({ order_code, phone }, ctx) => {
     const code = normalizeOrderCode(order_code);
-    const mobile = normalizePhone(phone);
-    if (!mobile) throw new ToolInputError("phone must be an Iranian mobile number like 09121234567");
+    const number = normalizePhone(phone);
+    if (!number) throw new ToolInputError(PHONE_HINT);
     const order = code ? await ctx.catalog.findOrder(code) : null;
     // The same answer for "no such order" and "wrong phone", so codes can't be probed.
-    if (!order || order.phone !== mobile) {
+    if (!order || !samePhone(order.phone, number)) {
       return { found: false, message: "No order matches this code and phone number." };
     }
-    if (!ctx.customer.phone) await ctx.store.updateCustomer(ctx.customer.id, { phone: mobile });
+    if (!ctx.customer.phone) await ctx.store.updateCustomer(ctx.customer.id, { phone: number });
     const items = await Promise.all(
       order.items.map(async (item) => ({
         name: (await ctx.catalog.getProduct(item.productId))?.name ?? item.productId,
@@ -125,7 +129,7 @@ export const getOrderStatus = defineTool(
       found: true,
       order_code: order.code,
       status: order.status,
-      status_text: ORDER_STATUS_FA[order.status],
+      status_text: ORDER_STATUS_TEXT[order.status],
       placed_at_text: formatDate(order.placedAt),
       items,
       carrier: order.carrier ?? null,
@@ -144,10 +148,10 @@ export const createLead = defineTool(
       type: "object",
       properties: {
         name: { type: "string", description: "Customer's name as they wrote it." },
-        phone: { type: "string", description: "Customer's mobile number, e.g. 09121234567." },
+        phone: { type: "string", description: "Customer's phone number, e.g. (202) 555-0143." },
         interest: {
           type: "string",
-          description: "What they want to buy or ask about, in one short line (Persian).",
+          description: "What they want to buy or ask about, in one short line in English.",
         },
         notes: { type: "string", description: "Anything else useful for the salesperson." },
       },
@@ -162,14 +166,14 @@ export const createLead = defineTool(
     notes: z.string().trim().max(1000).nullish(),
   }),
   async ({ name, phone, interest, notes }, ctx) => {
-    const mobile = normalizePhone(phone);
-    if (!mobile) throw new ToolInputError("phone must be an Iranian mobile number like 09121234567");
-    const customer = await ctx.store.updateCustomer(ctx.customer.id, { name, phone: mobile });
+    const number = normalizePhone(phone);
+    if (!number) throw new ToolInputError(PHONE_HINT);
+    const customer = await ctx.store.updateCustomer(ctx.customer.id, { name, phone: number });
     const existing = await ctx.store.findOpenLead(customer.id);
     if (existing) {
       const lead = await ctx.store.updateLead(existing.id, {
         name,
-        phone: mobile,
+        phone: number,
         interest,
         notes: [existing.notes, notes].filter(Boolean).join("\n") || null,
       });
@@ -185,7 +189,7 @@ export const createLead = defineTool(
       customerId: customer.id,
       conversationId: ctx.conversation.id,
       name,
-      phone: mobile,
+      phone: number,
       interest,
       notes: notes ?? null,
     });
@@ -198,11 +202,11 @@ export const requestHuman = defineTool(
   {
     name: "request_human",
     description:
-      "Hand the conversation to a human colleague: when the customer asks for a person, is upset, or needs something the tools can't do (refunds, complaints, changing an order). The agent stops answering this chat until a colleague hands it back.",
+      "Hand the conversation to a human teammate: when the customer asks for a person, is upset, or needs something the tools can't do (refunds, complaints, changing an order). The agent stops answering this chat until a teammate hands it back.",
     parameters: {
       type: "object",
       properties: {
-        reason: { type: "string", description: "One short line for the colleague, in Persian." },
+        reason: { type: "string", description: "One short line for the teammate, in English." },
       },
       required: ["reason"],
       additionalProperties: false,
@@ -217,7 +221,7 @@ export const requestHuman = defineTool(
       customer: await ctx.store.getCustomer(ctx.customer.id),
       reason,
     });
-    return { ok: true, note: "A colleague will reply in this chat. Tell the customer so." };
+    return { ok: true, note: "A teammate will reply in this chat. Tell the customer so." };
   },
 );
 

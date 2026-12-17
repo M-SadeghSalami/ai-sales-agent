@@ -15,13 +15,13 @@ describe("signed webhooks", () => {
   it("delivers events with headers and a verifiable signature", async () => {
     const { fetchImpl, requests } = recordingFetch(() => new Response("ok"));
     const notifier = new WebhookNotifier({ url: "https://n8n.test/webhook/x", secret: "s3cret", fetchImpl });
-    notifier.emit("lead.created", { lead: { id: 1, name: "سارا" } });
+    notifier.emit("lead.created", { lead: { id: 1, name: "Sarah" } });
     await notifier.flush();
     const sent = requests[0];
     expect(sent?.headers.get("x-event-type")).toBe("lead.created");
     const raw = JSON.stringify(sent?.body);
     expect(sent?.headers.get("x-signature-256")).toBe(sign("s3cret", raw));
-    expect(sent?.body).toMatchObject({ type: "lead.created", data: { lead: { name: "سارا" } } });
+    expect(sent?.body).toMatchObject({ type: "lead.created", data: { lead: { name: "Sarah" } } });
     expect(notifier.recent()[0]).toMatchObject({ delivery: "sent", attempts: 1, httpStatus: 200 });
   });
 
@@ -65,13 +65,13 @@ describe("Telegram / Bale bot", () => {
     message: {
       message_id: 3,
       chat: { id: 42, type },
-      from: { first_name: "مریم" },
+      from: { first_name: "Maria" },
       ...(text ? { text } : {}),
     },
   });
 
   it("splits long messages on line breaks", () => {
-    const parts = splitMessage(`${"الف ".repeat(1500)}\n${"ب ".repeat(1500)}`);
+    const parts = splitMessage(`${"lorem ".repeat(1500)}\n${"ipsum ".repeat(1500)}`);
     expect(parts.length).toBeGreaterThan(1);
     expect(parts.every((p) => p.length <= 4096)).toBe(true);
   });
@@ -81,7 +81,7 @@ describe("Telegram / Bale bot", () => {
     const { recorded, bot: api } = bot();
     await handleUpdate(update("/start"), { agent, bot: api });
     await handleUpdate(update(), { agent, bot: api });
-    await handleUpdate(update("سلام", "group"), { agent, bot: api });
+    await handleUpdate(update("Hi", "group"), { agent, bot: api });
     expect(recorded.requests.map((r) => (r.body as { text: string }).text)).toEqual([
       BOT_TEXT.start,
       BOT_TEXT.textOnly,
@@ -92,29 +92,29 @@ describe("Telegram / Bale bot", () => {
   it("runs the agent for Bale customers on the bale channel", async () => {
     const { agent, store } = setup(new RulesModel());
     const { recorded, bot: api } = bot();
-    await handleUpdate(update("اسپیکر بلوتوثی دارید؟"), { agent, bot: api });
+    await handleUpdate(update("Do you have a Bluetooth speaker?"), { agent, bot: api });
     const [conversation] = await store.listConversations();
-    expect(conversation).toMatchObject({ channel: "bale", customerName: "مریم" });
+    expect(conversation).toMatchObject({ channel: "bale", customerName: "Maria" });
     expect(recorded.requests.at(-1)?.url).toBe("https://tapi.bale.test/bot1:t/sendMessage");
-    expect(JSON.stringify(recorded.requests.at(-1)?.body)).toContain("اسپیکر بلوتوثی قابل حمل B10");
+    expect(JSON.stringify(recorded.requests.at(-1)?.body)).toContain("B10 Portable Bluetooth Speaker");
   });
 });
 
 describe("persian-rag-assistant as knowledge base", () => {
   it("calls /api/ask with the API key and maps the sources", async () => {
     const { fetchImpl, requests } = recordingFetch(() => ({
-      answer: "کالاهای الکترونیکی ۱۸ ماه گارانتی دارند [1].",
+      answer: "All electronics come with an 18-month warranty [1].",
       sources: [
-        { index: 1, doc_id: 2, title: "راهنمای پشتیبانی مشتریان", text: "گارانتی ۱۸ ماهه", score: 0.9 },
+        { index: 1, doc_id: 2, title: "Customer support guide", text: "18-month warranty", score: 0.9 },
       ],
       mode: "llm",
       model: "claude-opus-5-5",
     }));
     const kb = new RagKnowledgeBase("http://rag:8000/", "rag-key", fetchImpl);
-    const result = await kb.ask("مدت گارانتی؟");
+    const result = await kb.ask("How long is the warranty?");
     expect(requests[0]?.url).toBe("http://rag:8000/api/ask");
     expect(requests[0]?.headers.get("x-api-key")).toBe("rag-key");
-    expect(requests[0]?.body).toEqual({ question: "مدت گارانتی؟" });
-    expect(result.sources).toEqual([{ title: "راهنمای پشتیبانی مشتریان", text: "گارانتی ۱۸ ماهه" }]);
+    expect(requests[0]?.body).toEqual({ question: "How long is the warranty?" });
+    expect(result.sources).toEqual([{ title: "Customer support guide", text: "18-month warranty" }]);
   });
 });

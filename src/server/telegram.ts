@@ -69,8 +69,8 @@ export function splitMessage(text: string, max = MAX_MESSAGE): string[] {
 
 export const BOT_TEXT = {
   start:
-    "سلام! من دستیار فروشگاه هستم. می‌توانم محصولات را برایتان پیدا کنم، سفارشتان را پیگیری کنم یا درخواست خریدتان را برای همکاران فروش ثبت کنم.",
-  textOnly: "فعلاً فقط پیام متنی را می‌توانم بخوانم.",
+    "Hi! I'm the shop's assistant. I can find products for you, check on your order, or pass a purchase request to our sales team.",
+  textOnly: "For now I can only read text messages.",
 } as const;
 
 export async function handleUpdate(
@@ -97,6 +97,6 @@ export async function handleUpdate(
     customerName: name,
     text,
   });
-  // reply is null while a colleague has the chat; they answer from the dashboard.
+  // reply is null while a teammate has the chat; they answer from the dashboard.
   if (result.reply) await deps.bot.sendMessage(chatId, result.reply, message.message_id);
 }

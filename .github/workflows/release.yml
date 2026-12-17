@@ -36,9 +36,9 @@ jobs:
             type=raw,value=latest
           labels: |
             org.opencontainers.image.title=AI Sales Agent
-            org.opencontainers.image.description=AI sales and support agent with a CRM dashboard, Telegram/Bale bot and signed n8n webhooks
+            org.opencontainers.image.description=AI sales & support agent with tool use, a React CRM dashboard, Telegram/Bale bots and signed n8n webhooks
           annotations: |
-            org.opencontainers.image.description=AI sales and support agent with a CRM dashboard, Telegram/Bale bot and signed n8n webhooks
+            org.opencontainers.image.description=AI sales & support agent with tool use, a React CRM dashboard, Telegram/Bale bots and signed n8n webhooks
       - uses: docker/build-push-action@v7
         with:
           context: .
@@ -54,9 +54,9 @@ jobs:
           for i in $(seq 1 30); do curl -fs localhost:3000/api/health && break; sleep 1; done
           curl -fs localhost:3000/ | grep -q '<div id="root">'
           curl -fs -X POST localhost:3000/api/chat -H 'Content-Type: application/json' \
-            -d '{"sessionId": "release-smoke-01", "text": "هدفون بی‌سیم زیر ۴ میلیون دارید؟"}' | tee reply.json
+            -d '{"sessionId": "release-smoke-01", "text": "Do you have wireless headphones under $150?"}' | tee reply.json
           grep -q 'search_products' reply.json
-          grep -q 'H7' reply.json
+          grep -q 'H7 Wireless Noise-Cancelling Headphones: \$149' reply.json
       - if: failure()
         run: docker logs app || true
 
