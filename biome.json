@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!n8n", "!package-lock.json", "!**/*.md"]
+    "includes": ["**", "!n8n", "!package-lock.json", "!**/*.md", "!eval/results"]
   },
   "formatter": {
     "enabled": true,

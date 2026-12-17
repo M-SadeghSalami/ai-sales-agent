@@ -23,6 +23,7 @@ on:
       - src/core/**
       - src/server/providers/**
       - eval/**
+      - "!eval/results/**"
       - .github/workflows/llm-eval.yml
 
 permissions:
