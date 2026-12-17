@@ -16,6 +16,8 @@
     "start": "node --disable-warning=ExperimentalWarning dist/server/main.js",
     "telegram:poll": "node --disable-warning=ExperimentalWarning dist/server/telegram-polling.js",
     "seed": "tsx scripts/seed.ts",
+    "eval": "tsx eval/run.ts",
+    "eval:report": "tsx eval/report.ts",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "biome check .",
