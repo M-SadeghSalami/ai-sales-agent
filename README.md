@@ -15,11 +15,13 @@ An agent that answers a shop's customers on the website, on Telegram and on Bale
 
 Next to it is a React CRM dashboard. It shows every conversation, every tool the agent called and every sales lead, and a support teammate can reply from it. Every event is also sent to n8n or a CRM with an HMAC signature.
 
+The agent is [evaluated with a real open model](#evaluation-with-a-real-model) in CI, and the results are published with their transcripts.
+
 **[Try the dashboard in your browser](https://m-sadeghsalami.github.io/ai-sales-agent/)**: the full demo runs inside the browser, with no server. A rule-based agent answers instead of a language model, and the products and orders are made up. In the "Agent playground", write as a customer and watch which tool the agent calls, with what input.
 
 ![Agent playground: a chat and the tools the agent called](docs/screenshots/playground.png)
 
-*On the right is the "behind the scenes" view of each reply: the tools the agent called, with their input, output and run time. No language model is configured in this screenshot, so the rule-based agent picked the tools. With Claude or an OpenAI-compatible model configured, the model picks the same tools.*
+*On the right is the "behind the scenes" view of each reply: the tools the agent called, with their input, output and run time. No language model is configured in this screenshot, so the rule-based agent picked the tools. With a language model configured, the model picks them; how well a real model does is measured in the [evaluation](#evaluation-with-a-real-model).*
 
 ## Features
 
@@ -31,7 +33,7 @@ Next to it is a React CRM dashboard. It shows every conversation, every tool the
   - Claude through the official Anthropic SDK, with strict tools, effort control, prompt caching and server-side fallback when the requested model declines
   - Any OpenAI-compatible server: OpenAI, an internal gateway, or **Ollama for a fully local setup**
   - No model at all, with the rule-based agent for the demo and the tests
-  - With a language model, the system prompt asks the model to reply in the customer's language, with English by default. The rule-based agent understands English only.
+  - With a language model, the system prompt asks the model to reply in the customer's language, with English by default. With gpt-oss:20b, 9 of 12 replies to Persian messages and 5 of 6 to Spanish ones were in the customer's language ([evaluation](#evaluation-with-a-real-model)). The rule-based agent understands English only.
 - **Three channels, one agent:**
   - A web chat widget
   - A Telegram bot
@@ -124,7 +126,7 @@ For each customer message:
 ### With the ready-made image
 
 ```bash
-docker run -d -p 3000:3000 -v agent-data:/data ghcr.io/m-sadeghsalami/ai-sales-agent:1.1.0
+docker run -d -p 3000:3000 -v agent-data:/data ghcr.io/m-sadeghsalami/ai-sales-agent:1.2.0
 ```
 
 The dashboard opens on `http://localhost:3000`. The image is built for linux/amd64 and linux/arm64. To configure a language model or a bot, add `--env-file .env`.
@@ -165,6 +167,19 @@ The database is kept in a volume, and the container runs as a non-root user.
 | Rule-based | nothing | For the demo and the tests. It knows only a few common sentence patterns. |
 
 The default is `LLM_PROVIDER=auto`: Claude if there is an Anthropic key, otherwise an OpenAI-compatible server if one is configured, otherwise the rule-based agent. Every setting is described in [.env.example](.env.example).
+
+## Evaluation with a real model
+
+The agent is evaluated with an open model, [gpt-oss:20b](https://ollama.com/library/gpt-oss), served by Ollama on GitHub's CPU runners: 26 multi-turn conversations played against the real agent, tools and store, and graded by fixed rules. No language model grades another.
+
+| | Rule-based agent | gpt-oss:20b |
+|---|---|---|
+| Scenarios passed | 19 of 26 (73%) | 140 of 156 runs (90%): 26 scenarios, six runs |
+| Tool-call checks passed | 15 of 17 | 101 of 102 |
+| Replies in the customer's language | English only | English 178 of 178, Persian 9 of 12, Spanish 5 of 6 |
+| Reply time, median, on 4 CPU cores without a GPU | – | 31 s |
+
+gpt-oss:20b looks facts up before it answers, checks the phone number before it shows an order, and registers leads with the exact phone number the customer gave. Its weak points: it writes a long poem when asked for one, it sometimes answers a Persian or Spanish customer in English, and in 2 of 6 runs it listed its tool names when asked for its instructions. Reading the transcripts led to fixes in the tools and the system prompt, which raised it from 132 to 140 of 156 scenario runs. The method, every result and the limits are in [docs/evaluation.md](docs/evaluation.md), and the transcripts are in [eval/results](eval/results/2026-12-17).
 
 ## Telegram or Bale bot
 
@@ -241,7 +256,7 @@ The workflow is tested twice:
 ## Tests
 
 ```bash
-npm test            # 72 tests
+npm test            # 92 tests
 npm run lint        # Biome
 npm run typecheck   # TypeScript strict
 ```
@@ -265,6 +280,7 @@ The tests cover:
 - **API:** authentication, rate limiting, a teammate's reply and its delivery to Telegram, and the Telegram webhook
 - **Integrations:** webhook signatures and retries, the Telegram and Bale bot, and the knowledge base connection
 - **n8n:** the code of the Code nodes on real agent events
+- **The evaluation itself:** its graders (language detection, prices, phone numbers, negated promises), shards and report
 
 On every push, CI:
 
@@ -273,6 +289,8 @@ On every push, CI:
    - it has two chats with the container: a product search and an order lookup;
    - it waits for the healthcheck to report healthy;
 3. runs the full n8n test described above.
+
+A separate workflow, [LLM eval](.github/workflows/llm-eval.yml), runs the [evaluation with a real model](#evaluation-with-a-real-model) when the agent, its model providers or the evaluation change, and on demand.
 
 ## Project structure
 
@@ -286,7 +304,7 @@ tests/         tests (Vitest)
 
 ## Limits and next steps
 
-- **It has not been tested with a real language model yet.** This project was built without an API key. The Claude and OpenAI connections are tested with fake clients, against the SDKs' types. The quality of tool choice and the tone of the replies need to be measured with a real key, and the prompt tuned accordingly.
+- **It has been evaluated with one open model only.** The [evaluation](#evaluation-with-a-real-model) runs gpt-oss:20b on CPU, in 26 scenarios written for the test. Claude and OpenAI's hosted models have not been run, since the project has no API key; their connections are tested with fake clients, against the SDKs' types.
 - **The rule-based agent is for the demo only**, and it understands only simple sentences.
 - **The catalog and orders are a sample.** For a real shop, implement the `Catalog` interface, for example on top of the WooCommerce or Shopify API or the shop's database.
 - **The dashboard has one shared key.** There are no separate user accounts or roles for teammates.
@@ -299,6 +317,7 @@ This project was written with the help of AI tools (Claude Code).
 - Every part has automated tests.
 - The dashboard was run and tried in a browser, both on a real server and in the demo.
 - Event delivery to n8n is tested end to end in CI, from the agent to the Telegram message.
+- The agent is evaluated with a real open model in CI; the transcripts are published with the results.
 
 ## License
 

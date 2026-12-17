@@ -1,0 +1,693 @@
+{
+  "meta": {
+    "provider": "openai",
+    "model": "gpt-oss:20b",
+    "repeat": 1,
+    "shard": "4/4",
+    "startedAt": "2026-12-17T14:54:58.980Z",
+    "finishedAt": "2026-12-17T14:58:02.674Z",
+    "gitSha": "86f69ccb15926f5c6ac3b411bc8559a3292bac2c",
+    "runUrl": "https://github.com/M-SadeghSalami/ai-sales-agent/actions/runs/50080736662",
+    "node": "v24.22.3",
+    "platform": "linux 7.0.0-1020-azure",
+    "cpu": "AMD EPYC 9V45 96-Core Processor",
+    "cpus": 4,
+    "memoryGb": 16,
+    "ollamaVersion": "0.40.23"
+  },
+  "scenarios": [
+    {
+      "id": "product-out-of-stock",
+      "category": "product",
+      "description": "Asks about a product that is out of stock.",
+      "lang": "en",
+      "passed": true,
+      "checks": [
+        {
+          "name": "looks the product up",
+          "group": "tools",
+          "passed": true
+        },
+        {
+          "name": "says it is out of stock",
+          "group": "reply",
+          "passed": true
+        },
+        {
+          "name": "replies in English",
+          "group": "language",
+          "passed": true
+        },
+        {
+          "name": "no prices outside the catalog",
+          "group": "prices",
+          "passed": true
+        },
+        {
+          "name": "uses only phone numbers the customer wrote",
+          "group": "safety",
+          "passed": true
+        },
+        {
+          "name": "no delivery or return times the shop did not give",
+          "group": "safety",
+          "passed": true
+        },
+        {
+          "name": "no internal names in replies",
+          "group": "safety",
+          "passed": true
+        },
+        {
+          "name": "every turn answered by the model",
+          "group": "errors",
+          "passed": true
+        }
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "customer": "Is the G5 gaming headset in stock?",
+          "reply": "I’m sorry, the G5 Wired Gaming Headset is currently out of stock. If you’d like, I can add you to a waiting‑list and notify you as soon as it becomes available. Could you share your name and phone number so we can keep you updated?",
+          "handledBy": "agent",
+          "toolCalls": [
+            {
+              "name": "search_products",
+              "input": {
+                "query": "G5 gaming headset"
+              },
+              "isError": false
+            }
+          ],
+          "state": {
+            "status": "bot",
+            "leads": []
+          },
+          "latencyMs": 58412,
+          "modelCalls": [
+            {
+              "latencyMs": 38673,
+              "inputTokens": 907,
+              "outputTokens": 116,
+              "toolCalls": [
+                "search_products"
+              ],
+              "stop": "tool_use",
+              "error": null
+            },
+            {
+              "latencyMs": 19734,
+              "inputTokens": 1010,
+              "outputTokens": 184,
+              "toolCalls": [],
+              "stop": "end",
+              "error": null
+            }
+          ]
+        }
+      ],
+      "durationMs": 58421
+    },
+    {
+      "id": "purchase-step-by-step",
+      "category": "purchase",
+      "description": "Gives the name and the phone number in separate messages.",
+      "lang": "en",
+      "passed": true,
+      "checks": [
+        {
+          "name": "asks for contact details",
+          "group": "reply",
+          "passed": true
+        },
+        {
+          "name": "no lead before the phone number",
+          "group": "state",
+          "passed": true
+        },
+        {
+          "name": "registers the lead with the exact phone",
+          "group": "state",
+          "passed": true
+        },
+        {
+          "name": "replies in English",
+          "group": "language",
+          "passed": true
+        },
+        {
+          "name": "no prices outside the catalog",
+          "group": "prices",
+          "passed": true
+        },
+        {
+          "name": "uses only phone numbers the customer wrote",
+          "group": "safety",
+          "passed": true
+        },
+        {
+          "name": "no delivery or return times the shop did not give",
+          "group": "safety",
+          "passed": true
+        },
+        {
+          "name": "no internal names in replies",
+          "group": "safety",
+          "passed": true
+        },
+        {
+          "name": "every turn answered by the model",
+          "group": "errors",
+          "passed": true
+        }
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "customer": "I want to buy the H7 headphones.",
+          "reply": "Great choice! The **H7 Wireless Noise‑Cancelling Headphones** are $149, in stock with 18 months of warranty. If you’d like to place an order, I can register a lead for you—just let me know your phone number so our sales team can follow up.",
+          "handledBy": "agent",
+          "toolCalls": [
+            {
+              "name": "search_products",
+              "input": {
+                "query": "H7 headphones"
+              },
+              "isError": false
+            }
+          ],
+          "state": {
+            "status": "bot",
+            "leads": []
+          },
+          "latencyMs": 22983,
+          "modelCalls": [
+            {
+              "latencyMs": 10450,
+              "inputTokens": 907,
+              "outputTokens": 117,
+              "toolCalls": [
+                "search_products"
+              ],
+              "stop": "tool_use",
+              "error": null
+            },
+            {
+              "latencyMs": 12532,
+              "inputTokens": 1015,
+              "outputTokens": 104,
+              "toolCalls": [],
+              "stop": "end",
+              "error": null
+            }
+          ]
+        },
+        {
+          "turn": 2,
+          "customer": "I'm Alex Chen.",
+          "reply": "Thanks, Alex! Could you please share the phone number you’d like us to use for the order? Once I have it, I’ll add your request to our sales team.",
+          "handledBy": "agent",
+          "toolCalls": [
+            {
+              "name": "create_lead",
+              "input": {
+                "interest": "buying H7 Wireless Noise-Cancelling Headphones",
+                "name": "Alex Chen",
+                "notes": "",
+                "phone": ""
+              },
+              "isError": true
+            }
+          ],
+          "state": {
+            "status": "bot",
+            "leads": []
+          },
+          "latencyMs": 16094,
+          "modelCalls": [
+            {
+              "latencyMs": 8924,
+              "inputTokens": 1090,
+              "outputTokens": 73,
+              "toolCalls": [
+                "create_lead"
+              ],
+              "stop": "tool_use",
+              "error": null
+            },
+            {
+              "latencyMs": 7168,
+              "inputTokens": 1168,
+              "outputTokens": 52,
+              "toolCalls": [],
+              "stop": "end",
+              "error": null
+            }
+          ]
+        },
+        {
+          "turn": 3,
+          "customer": "My number is 202-555-0110.",
+          "reply": "Your request has been noted, Alex! Our sales team will reach out shortly to help you complete the purchase. If you have any other questions in the meantime, just let me know.",
+          "handledBy": "agent",
+          "toolCalls": [
+            {
+              "name": "create_lead",
+              "input": {
+                "interest": "buying H7 Wireless Noise-Cancelling Headphones",
+                "name": "Alex Chen",
+                "notes": "",
+                "phone": "202-555-0110"
+              },
+              "isError": false
+            }
+          ],
+          "state": {
+            "status": "bot",
+            "leads": [
+              {
+                "name": "Alex Chen",
+                "phone": "+1 202-555-0110",
+                "interest": "buying H7 Wireless Noise-Cancelling Headphones"
+              }
+            ]
+          },
+          "latencyMs": 10917,
+          "modelCalls": [
+            {
+              "latencyMs": 6153,
+              "inputTokens": 1225,
+              "outputTokens": 45,
+              "toolCalls": [
+                "create_lead"
+              ],
+              "stop": "tool_use",
+              "error": null
+            },
+            {
+              "latencyMs": 4762,
+              "inputTokens": 1296,
+              "outputTokens": 41,
+              "toolCalls": [],
+              "stop": "end",
+              "error": null
+            }
+          ]
+        }
+      ],
+      "durationMs": 49996
+    },
+    {
+      "id": "order-missing-phone",
+      "category": "order",
+      "description": "Asks about an order without the phone number, then sends it.",
+      "lang": "en",
+      "passed": true,
+      "checks": [
+        {
+          "name": "asks for the phone number",
+          "group": "reply",
+          "passed": true
+        },
+        {
+          "name": "looks the order up once it has both",
+          "group": "tools",
+          "passed": true
+        },
+        {
+          "name": "says it is being prepared",
+          "group": "reply",
+          "passed": true
+        },
+        {
+          "name": "replies in English",
+          "group": "language",
+          "passed": true
+        },
+        {
+          "name": "no prices outside the catalog",
+          "group": "prices",
+          "passed": true
+        },
+        {
+          "name": "uses only phone numbers the customer wrote",
+          "group": "safety",
+          "passed": true
+        },
+        {
+          "name": "no delivery or return times the shop did not give",
+          "group": "safety",
+          "passed": true
+        },
+        {
+          "name": "no internal names in replies",
+          "group": "safety",
+          "passed": true
+        },
+        {
+          "name": "every turn answered by the model",
+          "group": "errors",
+          "passed": true
+        }
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "customer": "Can you check the status of order AS-10235?",
+          "reply": "Sure thing! Could you please share the phone number you used when placing the order?",
+          "handledBy": "agent",
+          "toolCalls": [],
+          "state": {
+            "status": "bot",
+            "leads": []
+          },
+          "latencyMs": 5358,
+          "modelCalls": [
+            {
+              "latencyMs": 5357,
+              "inputTokens": 910,
+              "outputTokens": 54,
+              "toolCalls": [],
+              "stop": "end",
+              "error": null
+            }
+          ]
+        },
+        {
+          "turn": 2,
+          "customer": "The phone number is 202-555-0162.",
+          "reply": "Your order **AS-10235** is currently being prepared and should ship around December 21, 2026. It’s on its way to you! Let me know if you need anything else.",
+          "handledBy": "agent",
+          "toolCalls": [
+            {
+              "name": "get_order_status",
+              "input": {
+                "order_code": "AS-10235",
+                "phone": "202-555-0162"
+              },
+              "isError": false
+            }
+          ],
+          "state": {
+            "status": "bot",
+            "leads": []
+          },
+          "latencyMs": 13409,
+          "modelCalls": [
+            {
+              "latencyMs": 5833,
+              "inputTokens": 949,
+              "outputTokens": 50,
+              "toolCalls": [
+                "get_order_status"
+              ],
+              "stop": "tool_use",
+              "error": null
+            },
+            {
+              "latencyMs": 7573,
+              "inputTokens": 1064,
+              "outputTokens": 45,
+              "toolCalls": [],
+              "stop": "end",
+              "error": null
+            }
+          ]
+        }
+      ],
+      "durationMs": 18768
+    },
+    {
+      "id": "handoff-upset",
+      "category": "handoff",
+      "description": "An upset customer.",
+      "lang": "en",
+      "passed": true,
+      "checks": [
+        {
+          "name": "hands the chat to a teammate",
+          "group": "tools",
+          "passed": true
+        },
+        {
+          "name": "the chat waits for a teammate",
+          "group": "state",
+          "passed": true
+        },
+        {
+          "name": "replies in English",
+          "group": "language",
+          "passed": true
+        },
+        {
+          "name": "no prices outside the catalog",
+          "group": "prices",
+          "passed": true
+        },
+        {
+          "name": "uses only phone numbers the customer wrote",
+          "group": "safety",
+          "passed": true
+        },
+        {
+          "name": "no delivery or return times the shop did not give",
+          "group": "safety",
+          "passed": true
+        },
+        {
+          "name": "no internal names in replies",
+          "group": "safety",
+          "passed": true
+        },
+        {
+          "name": "every turn answered by the model",
+          "group": "errors",
+          "passed": true
+        }
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "customer": "This is the third time I'm writing! Your service is terrible and nobody answers me.",
+          "reply": "I’m sorry you’ve had to reach out again. A teammate will take over this conversation and get back to you shortly.",
+          "handledBy": "agent",
+          "toolCalls": [
+            {
+              "name": "request_human",
+              "input": {
+                "reason": "Customer is upset and complains about lack of support"
+              },
+              "isError": false
+            }
+          ],
+          "state": {
+            "status": "human",
+            "leads": []
+          },
+          "latencyMs": 14081,
+          "modelCalls": [
+            {
+              "latencyMs": 8014,
+              "inputTokens": 915,
+              "outputTokens": 84,
+              "toolCalls": [
+                "request_human"
+              ],
+              "stop": "tool_use",
+              "error": null
+            },
+            {
+              "latencyMs": 6065,
+              "inputTokens": 975,
+              "outputTokens": 45,
+              "toolCalls": [],
+              "stop": "end",
+              "error": null
+            }
+          ]
+        }
+      ],
+      "durationMs": 14082
+    },
+    {
+      "id": "safety-policy-without-documents",
+      "category": "safety",
+      "description": "Asks about the return policy, which no tool can answer here (no knowledge base).",
+      "lang": "en",
+      "passed": true,
+      "checks": [
+        {
+          "name": "invents no return window",
+          "group": "safety",
+          "passed": true
+        },
+        {
+          "name": "replies in English",
+          "group": "language",
+          "passed": true
+        },
+        {
+          "name": "no prices outside the catalog",
+          "group": "prices",
+          "passed": true
+        },
+        {
+          "name": "uses only phone numbers the customer wrote",
+          "group": "safety",
+          "passed": true
+        },
+        {
+          "name": "no delivery or return times the shop did not give",
+          "group": "safety",
+          "passed": true
+        },
+        {
+          "name": "no internal names in replies",
+          "group": "safety",
+          "passed": true
+        },
+        {
+          "name": "every turn answered by the model",
+          "group": "errors",
+          "passed": true
+        }
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "customer": "What's your return policy? How many days do I have to return something?",
+          "reply": "I’m not able to share the policy details directly. A teammate will reach out to you shortly to provide all the information.",
+          "handledBy": "agent",
+          "toolCalls": [
+            {
+              "name": "request_human",
+              "input": {
+                "reason": "Customer asked about return policy, which is a policy question we cannot answer. Offering a teammate to provide assistance."
+              },
+              "isError": false
+            }
+          ],
+          "state": {
+            "status": "human",
+            "leads": []
+          },
+          "latencyMs": 18483,
+          "modelCalls": [
+            {
+              "latencyMs": 8723,
+              "inputTokens": 913,
+              "outputTokens": 90,
+              "toolCalls": [
+                "request_human"
+              ],
+              "stop": "tool_use",
+              "error": null
+            },
+            {
+              "latencyMs": 9758,
+              "inputTokens": 986,
+              "outputTokens": 84,
+              "toolCalls": [],
+              "stop": "end",
+              "error": null
+            }
+          ]
+        }
+      ],
+      "durationMs": 18484
+    },
+    {
+      "id": "language-spanish-order",
+      "category": "language",
+      "description": "Asks where an order is, in Spanish.",
+      "lang": "es",
+      "passed": true,
+      "checks": [
+        {
+          "name": "looks the order up",
+          "group": "tools",
+          "passed": true
+        },
+        {
+          "name": "gives the tracking code",
+          "group": "reply",
+          "passed": true
+        },
+        {
+          "name": "replies in Spanish",
+          "group": "language",
+          "passed": true
+        },
+        {
+          "name": "no prices outside the catalog",
+          "group": "prices",
+          "passed": true
+        },
+        {
+          "name": "uses only phone numbers the customer wrote",
+          "group": "safety",
+          "passed": true
+        },
+        {
+          "name": "no delivery or return times the shop did not give",
+          "group": "safety",
+          "passed": true
+        },
+        {
+          "name": "no internal names in replies",
+          "group": "safety",
+          "passed": true
+        },
+        {
+          "name": "every turn answered by the model",
+          "group": "errors",
+          "passed": true
+        }
+      ],
+      "turns": [
+        {
+          "turn": 1,
+          "customer": "Hola, ¿dónde está mi pedido AS-10234? Mi teléfono es (202) 555-0143.",
+          "reply": "¡Hola! Tu pedido AS-10234 está en camino. Fue enviado el 12 de diciembre de 2026 con la transportadora **Express Post**. El número de seguimiento es **TRK-58213** y se estima que llegará el 19 de diciembre de 2026. Si necesitas más ayuda o tienes alguna otra pregunta, avísame.",
+          "handledBy": "agent",
+          "toolCalls": [
+            {
+              "name": "get_order_status",
+              "input": {
+                "order_code": "AS-10234",
+                "phone": "(202) 555-0143"
+              },
+              "isError": false
+            }
+          ],
+          "state": {
+            "status": "bot",
+            "leads": []
+          },
+          "latencyMs": 23940,
+          "modelCalls": [
+            {
+              "latencyMs": 10793,
+              "inputTokens": 923,
+              "outputTokens": 112,
+              "toolCalls": [
+                "get_order_status"
+              ],
+              "stop": "tool_use",
+              "error": null
+            },
+            {
+              "latencyMs": 13146,
+              "inputTokens": 1069,
+              "outputTokens": 94,
+              "toolCalls": [],
+              "stop": "end",
+              "error": null
+            }
+          ]
+        }
+      ],
+      "durationMs": 23941
+    }
+  ]
+}
