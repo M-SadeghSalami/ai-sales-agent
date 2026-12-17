@@ -49,8 +49,30 @@ const dollars = z.preprocess(
   z.number().positive(),
 );
 
+// Some models fill an optional budget with 0 (or less) when the customer gave none.
+const budget = z.preprocess(
+  (v) => ((typeof v === "number" && v <= 0) || v === "0" || v === "" ? null : v),
+  dollars.nullish(),
+);
+
 const PHONE_HINT =
   "phone must be a phone number like (202) 555-0143, or +44 20 7946 0958 outside North America";
+const UNKNOWN_PHONE_HINT =
+  "phone must be a number the customer wrote in this chat; ask the customer for their phone number";
+
+/**
+ * True when the customer wrote this number in the conversation, or it is already on their
+ * record. The system prompt asks for this too, but models do invent numbers.
+ */
+async function customerGave(phone: string, ctx: ToolContext): Promise<boolean> {
+  if (ctx.customer.phone && samePhone(ctx.customer.phone, phone)) return true;
+  const messages = await ctx.store.listMessages(ctx.conversation.id);
+  return messages.some(
+    (m) =>
+      m.role === "customer" &&
+      [...m.text.matchAll(/\+?\d[\d\s().-]*\d/g)].some((match) => samePhone(match[0], phone)),
+  );
+}
 
 export const searchProducts = defineTool(
   {
@@ -67,14 +89,15 @@ export const searchProducts = defineTool(
         },
         max_price: {
           type: "integer",
-          description: "Budget ceiling in US dollars, only when the customer gave one (e.g. 150).",
+          description:
+            "Budget ceiling in US dollars, only when the customer gave one (e.g. 150). Leave it out otherwise.",
         },
       },
       required: ["query"],
       additionalProperties: false,
     },
   },
-  z.object({ query: z.string().trim().min(1).max(200), max_price: dollars.nullish() }),
+  z.object({ query: z.string().trim().min(1).max(200), max_price: budget }),
   async ({ query, max_price }, ctx) => {
     const products = await ctx.catalog.searchProducts({ text: query, maxPrice: max_price ?? undefined });
     return {
@@ -113,6 +136,7 @@ export const getOrderStatus = defineTool(
     const code = normalizeOrderCode(order_code);
     const number = normalizePhone(phone);
     if (!number) throw new ToolInputError(PHONE_HINT);
+    if (!(await customerGave(number, ctx))) throw new ToolInputError(UNKNOWN_PHONE_HINT);
     const order = code ? await ctx.catalog.findOrder(code) : null;
     // The same answer for "no such order" and "wrong phone", so codes can't be probed.
     if (!order || !samePhone(order.phone, number)) {
@@ -168,6 +192,7 @@ export const createLead = defineTool(
   async ({ name, phone, interest, notes }, ctx) => {
     const number = normalizePhone(phone);
     if (!number) throw new ToolInputError(PHONE_HINT);
+    if (!(await customerGave(number, ctx))) throw new ToolInputError(UNKNOWN_PHONE_HINT);
     const customer = await ctx.store.updateCustomer(ctx.customer.id, { name, phone: number });
     const existing = await ctx.store.findOpenLead(customer.id);
     if (existing) {

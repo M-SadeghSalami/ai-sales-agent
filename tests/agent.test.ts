@@ -102,7 +102,8 @@ describe("SalesAgent tool loop", () => {
       { text: "Updated" },
     ]);
     const { agent, store, events } = setup(model);
-    await agent.handle(web("I'd like to buy them"));
+    await agent.handle(web("I'd like to buy them. I'm Sarah, (202) 555-0187"));
+    // The number is on the customer's record now, so it can be used without being repeated.
     await agent.handle(web("My last name is Miller, and I'd like them in black"));
     const leads = await store.listLeads();
     expect(leads).toHaveLength(1);
@@ -114,6 +115,37 @@ describe("SalesAgent tool loop", () => {
     const types = events.recent().map((r) => r.event.type);
     expect(types).toContain("lead.created");
     expect(types).toContain("lead.updated");
+  });
+
+  it("rejects a phone number the customer never wrote, for leads and orders", async () => {
+    // The evaluation caught gpt-oss:20b registering a lead under "(123) 456-7890", a number it made up.
+    const model = new ScriptedModel([
+      {
+        toolCalls: [
+          call("create_lead", { name: "Customer", phone: "(202) 555-0100", interest: "G5 headset" }),
+          call("get_order_status", { order_code: "AS-10235", phone: "(202) 555-0162" }),
+        ],
+      },
+      { text: "Could you send your phone number?" },
+    ]);
+    const { agent, store } = setup(model);
+    const result = await agent.handle(web("Is the G5 headset back in stock? And where is order AS-10235?"));
+    for (const trace of result.toolCalls) {
+      expect(trace).toMatchObject({ isError: true, output: { error: "invalid input" } });
+      expect(JSON.stringify(trace.output)).toContain("a number the customer wrote in this chat");
+    }
+    expect(await store.listLeads()).toEqual([]);
+  });
+
+  it("reads a budget of 0 as no budget", async () => {
+    // gpt-oss:20b fills the optional max_price with 0 when the customer gave no budget.
+    const model = new ScriptedModel([
+      { toolCalls: [call("search_products", { query: "H7 headphones", max_price: 0 })] },
+      { text: "The H7 costs $149." },
+    ]);
+    const { agent } = setup(model);
+    const result = await agent.handle(web("How much are the H7 headphones?"));
+    expect(result.toolCalls[0]).toMatchObject({ isError: false, output: { count: 1 } });
   });
 
   it("goes quiet after a handoff until the chat is handed back", async () => {
