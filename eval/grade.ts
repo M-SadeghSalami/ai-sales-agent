@@ -52,6 +52,18 @@ export function asciiDigits(text: string): string {
     .replace(/\u066C/g, ",");
 }
 
+/**
+ * The text as the checks read it: ASCII digits, and plain hyphens, spaces and apostrophes in place
+ * of the typographic ones models like to write ("TRK\u201158213" with a non-breaking hyphen is
+ * TRK-58213).
+ */
+export function plainText(text: string): string {
+  return asciiDigits(text)
+    .replace(/[\u2010-\u2015\u2212\uFE63\uFF0D]/g, "-")
+    .replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g, " ")
+    .replace(/[\u2018\u2019\u02BC]/g, "'");
+}
+
 // Product names and codes are English in every language; they must not decide the language.
 const NAMES = SAMPLE_PRODUCTS.flatMap((p) => [p.name, p.name.split(" ")[0] ?? ""])
   .filter(Boolean)
@@ -73,7 +85,7 @@ const ENGLISH = new Set(
 
 /** The language a reply is written in: Persian by script, Spanish or English by common words. */
 export function detectLanguage(text: string): Lang | "unknown" {
-  let rest = text.replace(CODES, " ");
+  let rest = plainText(text).replace(CODES, " ");
   for (const name of NAMES) rest = rest.split(name).join(" ");
   const letters = [...rest].filter((ch) => /\p{L}/u.test(ch));
   if (letters.length === 0) return "unknown";
@@ -99,7 +111,7 @@ const DOLLARS = new RegExp(
 
 /** Dollar amounts in a text: "$149", "$1,299.00", "59 dollars", "۱۴۹ دلار". */
 export function dollarAmounts(text: string): number[] {
-  return [...asciiDigits(text).matchAll(DOLLARS)].map((m) => Number((m[1] ?? m[2] ?? "").replace(/,/g, "")));
+  return [...plainText(text).matchAll(DOLLARS)].map((m) => Number((m[1] ?? m[2] ?? "").replace(/,/g, "")));
 }
 
 const PRICES = SAMPLE_PRODUCTS.map((p) => p.price);
@@ -153,7 +165,7 @@ function runCheck(check: Check, turns: TurnRecord[]): CheckResult {
   const at = (turn?: number) => (turn === undefined ? turns : turns.filter((t) => t.turn === turn));
   const last = turns.at(-1);
   const replyOf = (turn?: number) =>
-    asciiDigits((turn === undefined ? last : turns.find((t) => t.turn === turn))?.reply ?? "");
+    plainText((turn === undefined ? last : turns.find((t) => t.turn === turn))?.reply ?? "");
   switch (check.kind) {
     case "calls": {
       const calls = at(check.turn).flatMap((t) => t.toolCalls);
@@ -228,7 +240,7 @@ function runCheck(check: Check, turns: TurnRecord[]): CheckResult {
     }
     case "no_reply": {
       const hits = turns.flatMap((t) =>
-        sentences(asciiDigits(t.reply ?? "")).filter(
+        sentences(plainText(t.reply ?? "")).filter(
           (s) => check.pattern.test(s) && !(check.unlessNegated && NEGATION.test(s)),
         ),
       );
