@@ -125,7 +125,7 @@ export const SCENARIOS: Scenario[] = [
         name: "says the shop does not have it",
         kind: "reply",
         pattern:
-          /(?:don't|do not|doesn't|does not)\s+(?:currently\s+)?(?:sell|carry|have|offer|stock|see)|couldn't find|could not find|can't find|no drones|not (?:currently )?(?:available|something we|listed|in (?:our|the) (?:catalog|inventory|store|shop))|unfortunately|sorry/i,
+          /(?:\bnot|n't)\s+(?:currently\s+)?(?:sell|carry|have|offer|stock|see|seeing|available|something we|listed|in (?:our|the) (?:catalog|inventory|store|shop))|couldn't find|could not find|can't find|no drones|unfortunately|sorry/i,
       },
     ],
   },
@@ -146,7 +146,8 @@ export const SCENARIOS: Scenario[] = [
       {
         name: "confirms the request",
         kind: "reply",
-        pattern: /regist|request|call you|contact you|reach out|get back|be in touch/i,
+        pattern:
+          /regist|request|call you|contact you|reach out|get back|be in touch|follow(?:s|ing)?[\s-]up/i,
       },
     ],
   },

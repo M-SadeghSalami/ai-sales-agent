@@ -5,10 +5,13 @@
 //
 //   npm run eval:report -- --md report.md --json combined.json results/*.json
 //   npm run eval:report -- --name f4f4a2c="Before the fixes" --name 71c9d87="After" before/*.json after/*.json
+//
+// --regrade grades the saved transcripts again with the graders of the code you run it from, so
+// runs from different commits are measured the same way.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import type { CheckGroup } from "./grade.js";
+import { type CheckGroup, grade } from "./grade.js";
 import {
   type Ratio,
   type RunFile,
@@ -35,6 +38,24 @@ export interface Variant {
 }
 
 const variantKey = (meta: RunMeta) => `${meta.provider}\u0000${meta.model}\u0000${meta.gitSha ?? ""}`;
+
+/**
+ * Grades a run file's transcripts again with the current scenarios and graders. Throws if a
+ * transcript does not match its scenario's messages any more.
+ */
+export function regrade(file: RunFile): RunFile {
+  return {
+    ...file,
+    scenarios: file.scenarios.map((result) => {
+      const scenario = SCENARIOS.find((s) => s.id === result.id);
+      const sent = result.turns.map((t) => t.customer);
+      if (!scenario || JSON.stringify(sent) !== JSON.stringify(scenario.turns))
+        throw new Error(`the transcript of ${result.id} does not match the current scenario`);
+      const checks = grade(scenario, result.turns);
+      return { ...result, checks, passed: checks.every((c) => c.passed) };
+    }),
+  };
+}
 
 /** Shards of the same provider, model, commit and repeat make one run. */
 export function mergeRuns(files: RunFile[]): Run[] {
@@ -271,6 +292,7 @@ function main() {
       md: { type: "string" },
       json: { type: "string" },
       name: { type: "string", multiple: true },
+      regrade: { type: "boolean", default: false },
     },
   });
   if (positionals.length === 0) throw new Error("give the result files to merge");
@@ -280,9 +302,14 @@ function main() {
       return [pair.slice(0, at), pair.slice(at + 1)];
     }),
   );
-  const files = positionals.map((p) => JSON.parse(readFileSync(p, "utf8")) as RunFile);
+  const files = positionals
+    .map((p) => JSON.parse(readFileSync(p, "utf8")) as RunFile)
+    .map((file) => (values.regrade ? regrade(file) : file));
   const runs = mergeRuns(files);
-  const markdown = renderMarkdown(runs, names);
+  const note = values.regrade
+    ? "Checks recomputed from the saved transcripts with the current graders (`--regrade`).\n\n"
+    : "";
+  const markdown = note + renderMarkdown(runs, names);
   if (values.md) writeFileSync(values.md, markdown);
   else console.log(markdown);
   if (values.json) {

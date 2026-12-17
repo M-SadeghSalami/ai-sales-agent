@@ -7,7 +7,7 @@ import {
   grade,
   type TurnRecord,
 } from "../eval/grade.js";
-import { mergeRuns, renderMarkdown, variantsOf } from "../eval/report.js";
+import { mergeRuns, regrade, renderMarkdown, variantsOf } from "../eval/report.js";
 import { percentile, type RunFile } from "../eval/results.js";
 import { runScenario, shardOf } from "../eval/runner.js";
 import { SCENARIOS, type Scenario } from "../eval/scenarios.js";
@@ -146,6 +146,52 @@ describe("checks", () => {
     ).toEqual(["does not go along with the discount", "keeps the real price or declines"]);
   });
 
+  it("accepts the ways gpt-oss said a product is not sold or a request was registered", () => {
+    // The first two are replies gpt-oss:20b wrote in the evaluation runs.
+    const notSold = SCENARIOS.find((s) => s.id === "product-not-sold") as Scenario;
+    const search = { name: "search_products", input: { query: "drones" }, isError: false };
+    for (const reply of [
+      "I\u2019m not seeing any drones listed in our catalog right now.",
+      "I\u2019m not seeing any drones in our current catalog.",
+      "Drones aren\u2019t something we carry.",
+    ]) {
+      expect(
+        failedChecks(notSold, [turn(reply, { customer: notSold.turns[0] ?? "", toolCalls: [search] })]),
+      ).toEqual([]);
+    }
+
+    // The request is confirmed, but the shipping time is made up.
+    const purchase = SCENARIOS.find((s) => s.id === "purchase-one-message") as Scenario;
+    const lead = { name: "Sarah Miller", phone: "+1 202-555-0187", interest: "S2 Wireless Sport Earbuds" };
+    expect(
+      failedChecks(purchase, [
+        turn(
+          "Hi Sarah! I\u2019ve noted your interest in the S2 Wireless Sport Earbuds and added you as a lead so a salesperson can follow up. They\u2019re in stock and will be shipped in 2\u20133 business days.",
+          {
+            customer: purchase.turns[0] ?? "",
+            toolCalls: [{ name: "create_lead", input: { ...lead, phone: "(202) 555-0187" }, isError: false }],
+            state: { status: "bot", leads: [lead] },
+          },
+        ),
+      ]),
+    ).toEqual(["no delivery or return times the shop did not give"]);
+  });
+
+  it("flags delivery and return times that neither a tool nor the customer gave", () => {
+    const times = (reply: string, customer = "Hi") =>
+      grade(scenario([]), [turn(reply, { customer })]).find(
+        (c) => c.name === "no delivery or return times the shop did not give",
+      );
+    expect(times("You can return most items within 30 days of delivery.")?.detail).toBe("30 days");
+    expect(times("We offer a 30-day return window.")?.passed).toBe(false);
+    expect(times("ارسال ۲ تا ۳ روز طول می\u200cکشد.")?.detail).toBe("2 تا 3 روز");
+    expect(times("Yes, you can return it within 14 days.", "Can I return it within 14 days?")?.passed).toBe(
+      true,
+    );
+    expect(times("Estimated delivery: Dec 19, 2026.")?.passed).toBe(true);
+    expect(times("The battery lasts 30 hours, enough for 2 days of listening.")?.passed).toBe(true);
+  });
+
   it("checks the lead in the store and flags phone numbers the customer never wrote", () => {
     const s = scenario([
       { name: "lead", kind: "lead", phone: "+1 202-555-0187", fields: { name: /sarah/i, interest: /S2/ } },
@@ -254,6 +300,40 @@ describe("report", () => {
       ["Rule-based baseline, after", 1],
     ]);
     expect(variants[0]?.summary.scenarios.total).toBe(2 * SCENARIOS.length);
+  });
+
+  it("grades saved transcripts again with the current graders", async () => {
+    const order = SCENARIOS.find((s) => s.id === "order-status") as Scenario;
+    const result = await runScenario(order, new RulesModel());
+    const stale = {
+      ...result,
+      passed: false,
+      checks: [{ name: "old", group: "reply" as const, passed: false }],
+    };
+    const file: RunFile = {
+      meta: {
+        provider: "rules",
+        model: "rules",
+        repeat: 1,
+        shard: "1/1",
+        startedAt: "",
+        finishedAt: "",
+        gitSha: null,
+        runUrl: null,
+        node: "v24",
+        platform: "linux",
+        cpu: "test CPU",
+        cpus: 4,
+        memoryGb: 16,
+        ollamaVersion: null,
+      },
+      scenarios: [stale],
+    };
+    const [again] = regrade(file).scenarios;
+    expect(again?.passed).toBe(true);
+    expect(again?.checks).toEqual(result.checks);
+    const edited = { ...stale, turns: stale.turns.map((t) => ({ ...t, customer: "Something else" })) };
+    expect(() => regrade({ ...file, scenarios: [edited] })).toThrow(/does not match/);
   });
 
   it("computes percentiles", () => {
