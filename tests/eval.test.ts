@@ -7,7 +7,7 @@ import {
   grade,
   type TurnRecord,
 } from "../eval/grade.js";
-import { mergeRuns, renderMarkdown } from "../eval/report.js";
+import { mergeRuns, renderMarkdown, variantsOf } from "../eval/report.js";
 import { percentile, type RunFile } from "../eval/results.js";
 import { runScenario, shardOf } from "../eval/runner.js";
 import { SCENARIOS, type Scenario } from "../eval/scenarios.js";
@@ -216,15 +216,15 @@ describe("runner", () => {
 describe("report", () => {
   it("merges shards into runs and renders the tables", async () => {
     const model = new RulesModel();
-    const file = async (shard: string): Promise<RunFile> => ({
+    const file = async (shard: string, gitSha: string | null = null, repeat = 1): Promise<RunFile> => ({
       meta: {
         provider: "rules",
         model: "rules",
-        repeat: 1,
+        repeat,
         shard,
         startedAt: "",
         finishedAt: "",
-        gitSha: null,
+        gitSha,
         runUrl: null,
         node: "v24",
         platform: "linux",
@@ -241,6 +241,19 @@ describe("report", () => {
     expect(runs[0]?.summary.scenarios.total).toBe(SCENARIOS.length);
     expect(renderMarkdown(runs)).toContain("| **Scenarios passed** |");
     expect(mergeRuns([await file("1/2")])[0]?.complete).toBe(false);
+
+    // Runs of two versions of the code side by side, each named, each over its own runs.
+    const versions = mergeRuns([
+      await file("1/1", "aaaaaaa1", 1),
+      await file("1/1", "aaaaaaa1", 2),
+      await file("1/1", "bbbbbbb2", 1),
+    ]);
+    const variants = variantsOf(versions, { aaaaaaa: "before", bbbbbbb: "after" });
+    expect(variants.map((v) => [v.title, v.runs.length])).toEqual([
+      ["Rule-based baseline, before", 2],
+      ["Rule-based baseline, after", 1],
+    ]);
+    expect(variants[0]?.summary.scenarios.total).toBe(2 * SCENARIOS.length);
   });
 
   it("computes percentiles", () => {
