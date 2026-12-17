@@ -1,0 +1,179 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: lint, types, tests, build (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run build:demo
+
+  docker:
+    name: Docker image, smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: ai-sales-agent:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Run the image and talk to the agent
+        run: |
+          docker run -d --name agent -p 3000:3000 ai-sales-agent:ci
+          for i in $(seq 1 30); do curl -fs localhost:3000/api/health > /dev/null && break; sleep 1; done
+          curl -fs localhost:3000/api/health
+          curl -fs localhost:3000/ | grep -q '<div id="root">'
+          python3 - <<'EOF'
+          import json, urllib.request
+
+          def chat(text):
+              body = json.dumps({"sessionId": "ci-smoke-0001", "text": text}).encode()
+              request = urllib.request.Request("http://localhost:3000/api/chat", data=body,
+                                               headers={"content-type": "application/json"})
+              return json.load(urllib.request.urlopen(request))
+
+          reply = chat("هدفون بی‌سیم زیر ۴ میلیون دارید؟")
+          print(reply["reply"])
+          assert reply["toolsUsed"] == ["search_products"], reply
+          assert "H7" in reply["reply"] and "تومان" in reply["reply"], reply
+          reply = chat("سفارش AS-10234 کجاست؟ شماره‌ام ۰۹۳۵۱۲۳۴۵۶۷ است")
+          print(reply["reply"])
+          assert reply["toolsUsed"] == ["get_order_status"], reply
+          assert "TRK-58213" in reply["reply"], reply
+          EOF
+          for i in $(seq 1 30); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' agent)" = healthy ] && break; sleep 2
+          done
+          docker inspect -f 'health: {{.State.Health.Status}}' agent
+          [ "$(docker inspect -f '{{.State.Health.Status}}' agent)" = healthy ]
+      - if: failure()
+        run: docker logs agent || true
+
+  n8n:
+    name: n8n workflow, end to end
+    runs-on: ubuntu-latest
+    env:
+      N8N_IMAGE: n8nio/n8n:3.6.6
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npm run build
+      - name: Import the workflow as it is
+        run: |
+          docker volume create n8n-data
+          docker run --rm -v n8n-data:/home/node/.n8n -v "$PWD/n8n:/workflows:ro" "$N8N_IMAGE" \
+            import:workflow --input=/workflows/lead-to-telegram.json 2>&1 | tee import.log
+          grep -q "Successfully imported 1 workflow" import.log
+      - name: The agent's signed events reach Telegram, forged ones do not
+        run: |
+          # A Telegram credential as a user would add it; the Telegram API here is a local fake.
+          mkdir ci
+          cat > ci/credentials.json <<'EOF'
+          [
+            {"id": "ciTelegramBot001", "name": "CI Telegram", "type": "telegramApi",
+             "data": {"accessToken": "123:ci-token", "baseUrl": "http://127.0.0.1:8081"}}
+          ]
+          EOF
+          jq '.nodes |= map(
+                if .type == "n8n-nodes-base.telegram" then
+                  .credentials = {"telegramApi": {"id": "ciTelegramBot001", "name": "CI Telegram"}}
+                  | .parameters.chatId = "1"
+                else . end)' n8n/lead-to-telegram.json > ci/workflow.json
+          # n8n creates its encryption keys on its first start; credentials can be imported after that.
+          docker run -d --name n8n-first-start --network host -v n8n-data:/home/node/.n8n "$N8N_IMAGE"
+          for i in $(seq 1 90); do curl -fs localhost:5678/healthz > /dev/null && break; sleep 2; done
+          docker stop n8n-first-start
+
+          run_n8n() { docker run --rm --network host -v n8n-data:/home/node/.n8n -v "$PWD/ci:/ci:ro" "$N8N_IMAGE" "$@"; }
+          run_n8n import:credentials --input=/ci/credentials.json
+          run_n8n import:workflow --input=/ci/workflow.json
+          run_n8n publish:workflow --id=AiSalesAgentLead
+
+          python3 .github/scripts/fake_telegram.py 8081 telegram.jsonl &
+          docker run -d --name n8n --network host -v n8n-data:/home/node/.n8n \
+            -e AGENT_WEBHOOK_SECRET=ci-secret -e N8N_BLOCK_ENV_ACCESS_IN_NODE=false \
+            -e NODE_FUNCTION_ALLOW_BUILTIN=crypto "$N8N_IMAGE"
+          hook=localhost:5678/webhook/ai-sales-agent
+          forged() {
+            curl -s -o /dev/null -w '%{http_code}' -X POST "$hook" -H 'Content-Type: application/json' \
+              --data '{"id":"x","type":"lead.created","createdAt":"2026-01-01T00:00:00.000Z","data":{}}' "$@"
+          }
+          # Wait until n8n is up and the published workflow answers.
+          for i in $(seq 1 90); do [ "$(forged)" = 401 ] && break; sleep 2; done
+          none=$(forged); wrong=$(forged -H 'x-signature-256: sha256=0000')
+          echo "no signature: $none, wrong signature: $wrong"
+          if [ "$none" != 401 ] || [ "$wrong" != 401 ]; then exit 1; fi
+
+          # The real agent (rule-based, no model needed) sends its events to n8n.
+          DB_PATH="$RUNNER_TEMP/agent.db" PORT=3000 WEBHOOK_URL="http://localhost:5678/webhook/ai-sales-agent" \
+            WEBHOOK_SECRET=ci-secret LOG_LEVEL=warn node --disable-warning=ExperimentalWarning dist/server/main.js &
+          for i in $(seq 1 30); do curl -fs localhost:3000/api/health > /dev/null && break; sleep 1; done
+          python3 - <<'EOF'
+          import json, time, urllib.request
+
+          def call(path, body=None):
+              data = json.dumps(body).encode() if body is not None else None
+              request = urllib.request.Request("http://localhost:3000" + path, data=data,
+                                               headers={"content-type": "application/json"})
+              return json.load(urllib.request.urlopen(request))
+
+          for text in ["هدفون بی‌سیم زیر ۴ میلیون دارید؟",
+                       "می‌خوام H7 رو بخرم. اسمم سارا رضایی است، شماره‌ام ۰۹۱۲۱۲۳۴۵۶۷"]:
+              print(call("/api/chat", {"sessionId": "ci-n8n-0001", "text": text})["reply"])
+
+          for _ in range(60):
+              records = call("/api/events")
+              if records and all(r["delivery"] != "pending" for r in records):
+                  break
+              time.sleep(1)
+          for r in records:
+              print(r["event"]["type"], r["delivery"], r.get("httpStatus"))
+          # n8n accepted every event's signature.
+          assert len(records) == 3 and all(r["delivery"] == "sent" for r in records), records
+          EOF
+
+          for i in $(seq 1 30); do test -s telegram.jsonl && break; sleep 1; done
+          sleep 3  # a second message, sent by mistake, would arrive by now
+          python3 - <<'EOF'
+          import json
+          calls = [json.loads(line) for line in open("telegram.jsonl", encoding="utf-8")]
+          # Three signed events (two replies, one new lead) and two forged ones: one message.
+          assert len(calls) == 1, calls
+          assert calls[0]["path"] == "/bot123:ci-token/sendMessage", calls[0]["path"]
+          message = json.loads(calls[0]["body"])
+          print(message["text"])
+          assert str(message["chat_id"]) == "1"
+          for part in ["سرنخ فروش تازه", "سارا رضایی", "09121234567", "H7"]:
+              assert part in message["text"], part
+          EOF
+      - if: failure()
+        run: |
+          docker logs n8n || true
+          cat telegram.jsonl || true

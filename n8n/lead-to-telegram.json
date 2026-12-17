@@ -1,0 +1,150 @@
+{
+  "id": "AiSalesAgentLead",
+  "name": "AI Sales Agent: new leads and handoffs to Telegram",
+  "nodes": [
+    {
+      "id": "0d5cf810-21f9-5bbd-8c51-c84181806c02",
+      "name": "Agent event",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ai-sales-agent",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "4ad09af3-255b-5e0d-aee9-a2875c7c2818"
+    },
+    {
+      "id": "00632a7f-8755-5a5d-a366-e40c8b592834",
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// The agent signs every event: x-signature-256 = \"sha256=\" + HMAC-SHA256(body, WEBHOOK_SECRET).\n// It signs JSON.stringify(event), so serializing the parsed body again gives back the same bytes.\nconst crypto = require('crypto');\nconst secret = $env.AGENT_WEBHOOK_SECRET || '';\n\nreturn $input.all().map(({ json }) => {\n  const expected =\n    'sha256=' + crypto.createHmac('sha256', secret).update(JSON.stringify(json.body)).digest('hex');\n  const given = String(json.headers['x-signature-256'] || '');\n  // Compare in constant time.\n  let diff = given.length ^ expected.length;\n  for (let i = 0; i < expected.length; i++) diff |= (given.charCodeAt(i) || 0) ^ expected.charCodeAt(i);\n  const valid = secret !== '' && diff === 0;\n  return { json: { valid, event: valid ? json.body : null } };\n});\n"
+      }
+    },
+    {
+      "id": "404dd7b3-b478-58d7-87d0-a57dbad536a8",
+      "name": "Reply to agent",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": "={{ $json.valid ? 200 : 401 }}"
+        }
+      }
+    },
+    {
+      "id": "c44df9c5-a68b-5460-8710-aec34d760cdc",
+      "name": "Format message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// One Telegram message per new lead and per chat waiting for a colleague.\n// Other events (agent.replied, lead.updated) are acknowledged and dropped here.\nconst CHANNELS = { web: 'وب‌سایت', telegram: 'تلگرام', bale: 'بله' };\nconst out = [];\n\nfor (const { json } of $input.all()) {\n  const event = json.event;\n  if (!json.valid || !event) continue;\n  const customer = event.data.customer || {};\n  const channel = CHANNELS[customer.channel] || customer.channel || '';\n\n  if (event.type === 'lead.created') {\n    const lead = event.data.lead;\n    const lines = ['🟢 سرنخ فروش تازه', `👤 ${lead.name} (${channel})`, `📞 ${lead.phone}`, `🛒 ${lead.interest}`];\n    if (lead.notes) lines.push(`📝 ${lead.notes}`);\n    out.push({ json: { text: lines.join('\\n') } });\n  } else if (event.type === 'handoff.requested') {\n    const lines = [\n      '🙋 یک مشتری منتظر همکار است',\n      `👤 ${customer.name || 'مشتری بی‌نام'} (${channel})`,\n      `💬 ${event.data.reason}`,\n      `گفت‌وگوی شماره‌ی ${event.data.conversation_id} در پنل`,\n    ];\n    out.push({ json: { text: lines.join('\\n') } });\n  }\n}\nreturn out;\n"
+      }
+    },
+    {
+      "id": "44366c4b-1bd9-5024-946b-f5cfdf25829d",
+      "name": "Send to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "f97d60b6-0517-5d80-be7c-7b525380b998",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -330
+      ],
+      "parameters": {
+        "width": 760,
+        "height": 290,
+        "content": "## Setup\n1. On the n8n server set `AGENT_WEBHOOK_SECRET` (the agent's `WEBHOOK_SECRET`), `N8N_BLOCK_ENV_ACCESS_IN_NODE=false` and `NODE_FUNCTION_ALLOW_BUILTIN=crypto`. The repo's `docker-compose.yml` does this for the `n8n` profile.\n2. **Send to Telegram:** add a *Telegram API* credential (for Bale, set its Base URL to `https://tapi.bale.ai`) and fill in **Chat ID**.\n3. Publish the workflow and set the agent's `WEBHOOK_URL` to the production URL of **Agent event**, ending in `/webhook/ai-sales-agent`.\n\nEvents with a missing or wrong signature get 401 and go no further."
+      }
+    }
+  ],
+  "connections": {
+    "Agent event": {
+      "main": [
+        [
+          {
+            "node": "Verify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature": {
+      "main": [
+        [
+          {
+            "node": "Reply to agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply to agent": {
+      "main": [
+        [
+          {
+            "node": "Format message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format message": {
+      "main": [
+        [
+          {
+            "node": "Send to Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}

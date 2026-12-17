@@ -1,0 +1,50 @@
+# docker compose up -d                    the agent and its dashboard on http://localhost:3000
+# docker compose --profile n8n up -d      plus n8n on http://localhost:5678 (import n8n/lead-to-telegram.json)
+# docker compose --profile bot up -d      plus a Telegram/Bale bot by long polling (needs TELEGRAM_BOT_TOKEN)
+services:
+  agent:
+    build: .
+    image: ai-sales-agent
+    ports:
+      - "3000:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DB_PATH: /data/agent.db
+    volumes:
+      - agent-data:/data
+    restart: unless-stopped
+
+  bot:
+    build: .
+    image: ai-sales-agent
+    profiles: [bot]
+    depends_on: [agent]
+    command: ["node", "--disable-warning=ExperimentalWarning", "dist/server/telegram-polling.js"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DB_PATH: /data/agent.db
+    volumes:
+      - agent-data:/data
+    restart: unless-stopped
+
+  n8n:
+    image: n8nio/n8n:3.6.6
+    profiles: [n8n]
+    ports:
+      - "5678:5678"
+    environment:
+      # Used by the workflow's "Verify signature" node.
+      AGENT_WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+    volumes:
+      - n8n-data:/home/node/.n8n
+    restart: unless-stopped
+
+volumes:
+  agent-data:
+  n8n-data:
