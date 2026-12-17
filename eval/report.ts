@@ -85,26 +85,40 @@ export function mergeRuns(files: RunFile[]): Run[] {
 
 /**
  * Groups runs into variants: the rule-based baseline first, then each model, oldest code first.
- * `names` maps a commit (or its first characters) to a title for that version of the code.
+ * `names` maps a commit (or its first characters) to a title for that version of the code, used
+ * when one model was run on several versions. Commits given the same title are one variant: use it
+ * for commits that differ only outside the product code.
  */
 export function variantsOf(runs: Run[], names: Record<string, string> = {}): Variant[] {
-  const groups = new Map<string, Run[]>();
-  for (const run of runs)
-    groups.set(variantKey(run.meta), [...(groups.get(variantKey(run.meta)) ?? []), run]);
-  const shasPerModel = new Map<string, Set<string>>();
-  for (const run of runs) {
-    const set = shasPerModel.get(run.meta.model) ?? new Set();
-    set.add(run.meta.gitSha ?? "");
-    shasPerModel.set(run.meta.model, set);
-  }
   const nameOf = (sha: string | null) =>
     Object.entries(names).find(([prefix]) => sha?.startsWith(prefix))?.[1] ?? null;
-  const variants = [...groups.values()].map((own) => {
+  const keyOf = (meta: RunMeta) =>
+    `${meta.provider}\u0000${meta.model}\u0000${nameOf(meta.gitSha) ?? meta.gitSha ?? ""}`;
+  const startOf = (run: Run) => Math.min(...run.shards.map((s) => Date.parse(s.startedAt) || 0));
+  // Runs keep the order of the CI runs (or commits) they came from, then their repeat number.
+  const sourceOf = (run: Run) => run.meta.runUrl ?? run.meta.gitSha ?? "";
+  const sourceStart = new Map<string, number>();
+  for (const run of runs)
+    sourceStart.set(sourceOf(run), Math.min(sourceStart.get(sourceOf(run)) ?? Infinity, startOf(run)));
+  const order = (a: Run, b: Run) =>
+    (sourceStart.get(sourceOf(a)) ?? 0) - (sourceStart.get(sourceOf(b)) ?? 0) ||
+    sourceOf(a).localeCompare(sourceOf(b)) ||
+    a.meta.repeat - b.meta.repeat;
+  const groups = new Map<string, Run[]>();
+  for (const run of runs) groups.set(keyOf(run.meta), [...(groups.get(keyOf(run.meta)) ?? []), run]);
+  const variantsPerModel = new Map<string, number>();
+  for (const own of groups.values()) {
+    const model = own[0]?.meta.model ?? "";
+    variantsPerModel.set(model, (variantsPerModel.get(model) ?? 0) + 1);
+  }
+  const variants = [...groups.values()].map((group) => {
+    const own = [...group].sort(order);
     const meta = own[0]?.meta as RunMeta;
     const base = meta.provider === "rules" ? "Rule-based baseline" : meta.model;
     const name = nameOf(meta.gitSha);
-    const several = (shasPerModel.get(meta.model)?.size ?? 0) > 1;
-    const title = name ? `${base}, ${name}` : several ? `${base} @ ${meta.gitSha?.slice(0, 7)}` : base;
+    // A model run on one version of the code needs no name for it.
+    const several = (variantsPerModel.get(meta.model) ?? 0) > 1;
+    const title = !several ? base : name ? `${base}, ${name}` : `${base} @ ${meta.gitSha?.slice(0, 7)}`;
     return {
       title,
       runs: own,
@@ -112,7 +126,7 @@ export function variantsOf(runs: Run[], names: Record<string, string> = {}): Var
         meta,
         own.flatMap((r) => r.scenarios),
       ),
-      started: Math.min(...own.flatMap((r) => r.shards.map((s) => Date.parse(s.startedAt) || 0))),
+      started: Math.min(...own.map(startOf)),
       rules: meta.provider === "rules",
     };
   });
@@ -268,10 +282,10 @@ export function renderMarkdown(runs: Run[], names: Record<string, string> = {}):
 
   out.push("### Runs", "");
   for (const v of variants) {
-    for (const run of v.runs) {
+    for (const [i, run] of v.runs.entries()) {
       const cpus = [...new Set(run.shards.map((s) => `${s.cpu} (${s.cpus} CPUs, ${s.memoryGb} GB)`))];
       const parts = [
-        `**${v.title}, run ${run.meta.repeat}**: ${run.shards.length} shard(s)`,
+        `**${v.title}, run ${i + 1}**: ${run.shards.length} shard(s)`,
         run.meta.ollamaVersion ? `Ollama ${run.meta.ollamaVersion}` : null,
         `Node ${run.meta.node}`,
         `on ${cpus.join("; ")}`,

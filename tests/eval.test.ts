@@ -300,6 +300,12 @@ describe("report", () => {
       ["Rule-based baseline, after", 1],
     ]);
     expect(variants[0]?.summary.scenarios.total).toBe(2 * SCENARIOS.length);
+
+    // Commits given the same name make one column; a lone version needs no name.
+    const merged = variantsOf(versions, { aaaaaaa: "same code", bbbbbbb: "same code" });
+    expect(merged.map((v) => [v.title, v.runs.map((r) => r.meta.gitSha)])).toEqual([
+      ["Rule-based baseline", ["aaaaaaa1", "aaaaaaa1", "bbbbbbb2"]],
+    ]);
   });
 
   it("grades saved transcripts again with the current graders", async () => {
