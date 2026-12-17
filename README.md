@@ -31,7 +31,7 @@ Next to it is a React CRM dashboard. It shows every conversation, every tool the
   - Claude through the official Anthropic SDK, with strict tools, effort control, prompt caching and server-side fallback when the requested model declines
   - Any OpenAI-compatible server: OpenAI, an internal gateway, or **Ollama for a fully local setup**
   - No model at all, with the rule-based agent for the demo and the tests
-  - With a language model, the agent replies in the customer's language (English by default). The rule-based agent understands English only.
+  - With a language model, the system prompt asks the model to reply in the customer's language, with English by default. The rule-based agent understands English only.
 - **Three channels, one agent:**
   - A web chat widget
   - A Telegram bot
